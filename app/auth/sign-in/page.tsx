@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 
 // Sign-in uses a 6-digit code sent by email. The code is typed into this same
 // page, so it works even when the email opens in a different browser or app
 // (a magic link only works in the browser that asked for it).
 export default function SignInPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
@@ -43,8 +41,11 @@ export default function SignInPage() {
     setError("");
     try {
       await authClient.signIn.emailOtp({ email: email.trim(), otp: code.trim() });
-      router.push("/vote");
-      router.refresh();
+      // Full page load, not router.push: the client router may still hold
+      // the signed-out redirect for /vote from a prefetch, which would bounce
+      // the person straight back to this page with the button stuck.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/vote");
     } catch (err) {
       setError(message(err));
       setBusy(false);
