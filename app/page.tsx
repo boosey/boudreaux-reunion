@@ -21,8 +21,8 @@ export default async function Home() {
       <div className="rounded-lg border border-amber-900/15 bg-white p-5">
         <h2 className="mb-2 text-xl font-semibold">How to vote</h2>
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Enter your email address. We&apos;ll send you a sign-in link, so there&apos;s no password.</li>
-          <li>Tap the link in the email.</li>
+          <li>Enter your email address. We&apos;ll email you a 6-digit code, so there&apos;s no password.</li>
+          <li>Type the code from the email into the sign-in page.</li>
           <li>Say how many people you&apos;re voting for and, if you can, their names.</li>
           <li>Check every weekend that works, then save. You can come back and change it.</li>
         </ol>
