@@ -47,9 +47,11 @@ export function isRelation(r: string): r is Relation {
   return Object.prototype.hasOwnProperty.call(RELATIONS, r);
 }
 
-export type Member = { name: string; email: string; phone: string; relation: Relation | "" };
+// personId links a member to someone loaded from the family-tree file.
+export type Member = { name: string; email: string; phone: string; relation: Relation | ""; personId?: number };
 
-export type TreePerson = { name: string; tag: string; mine?: boolean; you?: boolean };
+// record: came from the family-tree file rather than from a response.
+export type TreePerson = { name: string; tag: string; mine?: boolean; you?: boolean; record?: boolean };
 export type TreeGeneration = { generation: number; label: string; people: TreePerson[] };
 export type TreeBranch = { name: FamilyBranch; generations: TreeGeneration[] };
 

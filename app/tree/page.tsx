@@ -4,6 +4,9 @@ import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { FullTree } from "@/components/family-tree";
 import { buildTree, placeResponse, type Member, type PlacedPerson } from "@/lib/family";
+import { FamilyRecords } from "@/lib/records";
+import { loadRecords } from "@/lib/tree-db";
+import { isAdmin } from "@/lib/weekends";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +36,10 @@ export default async function TreePage() {
     placed.push(...res.placed);
     unplaced += res.unplaced.length;
   }
-  const tree = buildTree(placed);
+  // Responses come first, so what people said about themselves wins over the records.
+  const records = new FamilyRecords(await loadRecords());
+  const fromRecords = records.placed();
+  const tree = buildTree([...placed, ...fromRecords]);
   const onTree = tree.reduce((n, b) => n + b.generations.reduce((m, g) => m + g.people.length, 0), 0);
   const answered = rows.some((r) => r.user_id === user.id);
 
@@ -48,6 +54,11 @@ export default async function TreePage() {
             themselves, or{" "}
             <Link href="/vote" className="font-semibold">{answered ? "update your own answers" : "add your family"}</Link>.
           </p>
+          {isAdmin(user.email) && (
+            <p className="text-[15px]">
+              <Link href="/tree/import" className="font-semibold">Load the tree from Ancestry or FamilySearch</Link>
+            </p>
+          )}
         </div>
         <dl className="flex gap-8">
           <div>
@@ -60,6 +71,14 @@ export default async function TreePage() {
           </div>
         </dl>
       </section>
+
+      {fromRecords.length > 0 && (
+        <div className="-mb-6 flex flex-wrap gap-6 text-sm text-body">
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border-[1.5px] border-dashed border-[#8A7B67] bg-white" />From the family records</span>
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-line bg-white" />Added in a response</span>
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-peach-line bg-white" />In your response</span>
+        </div>
+      )}
 
       <div className="rounded-[18px] border border-line bg-white p-5 sm:p-8">
         <FullTree branches={tree} />
