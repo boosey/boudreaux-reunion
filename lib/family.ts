@@ -32,6 +32,7 @@ export const RELATIONS = {
   Grandmother: -2,
   Father: -1,
   Mother: -1,
+  Spouse: 0,
   Son: 1,
   Daughter: 1,
   Grandson: 2,
