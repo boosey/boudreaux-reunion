@@ -50,12 +50,3 @@ export const BRANCHES = [
 ] as const;
 
 export const FRIEND_BRANCH = "Other / friend of the family";
-
-export function isAdmin(email: string | undefined | null): boolean {
-  if (!email) return false;
-  const admins = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return admins.includes(email.toLowerCase());
-}

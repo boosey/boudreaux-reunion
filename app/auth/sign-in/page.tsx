@@ -1,10 +1,5 @@
-import Hero from "@/components/hero";
-import SignInCard from "./sign-in-card";
+import { redirect } from "next/navigation";
 
 export default function SignInPage() {
-  return (
-    <Hero>
-      <SignInCard />
-    </Hero>
-  );
+  redirect("/");
 }

@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-cream: #fbf8f3;
-  --color-paper: #fffdf9;
-  --color-ink: #2a2118;
-  --color-body: #4a3c2e;
-  --color-muted: #6b5a48;
-  --color-faint: #8a7b67;
-  --color-line: #e6dccd;
-  --color-field: #cdbfaa;
-  --color-peach: #fff4e6;
-  --color-peach-line: #e2c9ac;
-  --color-blush: #f6e7d6;
-  --color-rust: #9a4a16;
-  --color-rust-dark: #6f3410;
-  --color-focus: #e9b98f;
-  --color-moss: #3f6b4e;
-  --color-moss-dark: #24432f;
-  --color-sage: #eef3ec;
+  --color-cream: #f6f6ef;
+  --color-paper: #fffdf6;
+  --color-ink: #123f36;
+  --color-body: #304e46;
+  --color-muted: #52675f;
+  --color-faint: #64766d;
+  --color-line: #d8dfd5;
+  --color-field: #a6b8ae;
+  --color-peach: #fff2d9;
+  --color-peach-line: #e6c692;
+  --color-blush: #e2eee4;
+  --color-rust: #126251;
+  --color-rust-dark: #09493c;
+  --color-focus: #cf762c;
+  --color-moss: #46724b;
+  --color-moss-dark: #264e35;
+  --color-sage: #e6f1df;
   --color-sage-line: #c9d8c6;
-  --font-sans: var(--font-public-sans);
-  --font-display: var(--font-fraunces);
+  --font-sans: "DM Sans Variable", sans-serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
 }
 
 body {
@@ -119,4 +119,63 @@ textarea.field {
   margin-left: -1px;
   height: 22px;
   border-left: 2px solid #b9a68d;
+}
+
+button:enabled { cursor: pointer; }
+button, a { transition: background-color .18s, box-shadow .18s; }
+.shell { flex: 1; width: min(100%, 76rem); margin: auto; padding: clamp(24px,4vw,56px) 5%; }
+.shell h1 { letter-spacing: -.04em; }
+.shell :where(.bg-white.border) { box-shadow: 0 5px 20px #1e392409; }
+.shell p, .shell strong { overflow-wrap: anywhere; }
+.shell p a { color: var(--color-rust); text-decoration: underline; text-underline-offset: .2em; }
+.shell:has(.invitation) { display: flex; width: 100%; padding: 0; }
+.shell:has(.invitation) + footer { display: none; }
+.invitation {
+  width: 100%;
+  min-height: max(660px, 100svh - 77px);
+  background: #ffedc9 url(/bayou.webp) center bottom / 100% 118% no-repeat;
+  text-align: center;
+  padding: max(42px, 6svh) 16px max(260px, 33svh);
+}
+.invite-copy { margin: auto; max-width: 780px; }
+.season {
+  display: flex; align-items: center; justify-content: center; gap: 18px;
+  color: #944120; font-size: 14px; font-weight: 750; text-transform: uppercase; letter-spacing: .22em;
+}
+.season::before, .season::after { content: ""; width: 48px; height: 1px; background: currentColor; }
+.invitation h1 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(60px,min(7.6vw,12svh),124px);
+  font-weight: 550; line-height: .98; margin: 18px 0 22px;
+}
+.invitation em { font-size: .83em; font-weight: 425; }
+.intro { margin: auto; max-width: 460px; font-size: clamp(18px,1.5vw,22px); line-height: 1.45; text-wrap: balance; }
+.entry { max-width: 490px; margin: 28px auto 0; }
+.access-bar {
+  display: flex; padding: 6px; border-radius: 40px; background: var(--color-paper);
+  box-shadow: 0 6px 22px #653e191c, 0 0 0 1px #75552c38;
+}
+.access-bar label, .access-bar button { display: flex; align-items: center; gap: 10px; padding: 0 20px; height: 52px; }
+.access-bar label { min-width: 0; flex: 1; color: var(--color-muted); }
+.access-bar input { width: 0; flex: 1; color: var(--color-ink); font-size: 16px; }
+.access-bar input::placeholder { color: var(--color-muted); }
+.access-bar button {
+  justify-content: center; border-radius: 40px; background: var(--color-ink);
+  color: white; font-size: 16px; font-weight: 650;
+}
+.access-bar button:hover { background: var(--color-rust); }
+.entry [role=alert] { margin-top: 12px; }
+@media(max-aspect-ratio: 6/5) {
+  .invitation { background-size: auto 112%; }
+}
+@media(max-width: 650px) {
+  .invitation { padding: 64px 18px 250px; background-size: auto 105%; }
+  .invitation h1 { font-size: 14vw; }
+  .season { font-size: 12px; }
+  .entry { max-width: 380px; }
+  .access-bar { display: grid; gap: 10px; padding: 0; background: none; box-shadow: none; }
+  .access-bar label { background: var(--color-paper); border: 1px solid #75552c55; border-radius: 40px; }
+}
+.tree-canvas {
+  background: radial-gradient(#ccdbcc 1px, transparent 1px) 0 0 / 18px 18px, #f5f8ef;
 }

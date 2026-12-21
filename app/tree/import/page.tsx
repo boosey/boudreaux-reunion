@@ -1,18 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/server";
+import { session } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
-import { isAdmin } from "@/lib/weekends";
 import ImportForm from "./import-form";
 
 export const dynamic = "force-dynamic";
 
 export default async function ImportPage() {
-  const { data } = await auth.getSession();
-  const user = data?.user;
+  const user = await session();
   if (!user) redirect("/auth/sign-in");
 
-  if (!isAdmin(user.email)) {
+  if (!user.admin) {
     return (
       <div className="flex max-w-[620px] flex-col gap-4">
         <h1 className="font-display text-[36px] leading-[1.1] font-medium">Loading the family tree</h1>

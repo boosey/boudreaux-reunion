@@ -1,12 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/server";
+import { session, editToken } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { BRANCHES, MAX_PICKS, WEEKEND_SET } from "@/lib/weekends";
 import { isConnection, isFamilyBranch, isRelation, type Member } from "@/lib/family";
 
-export type SaveState = { error?: string; saved?: boolean } | null;
+export type SaveState = { error?: string; token?: string } | null;
 
 const MAX_MEMBERS = 49; // party_size is capped at 50, including the voter
 
@@ -35,9 +35,10 @@ function parseMembers(raw: string): Member[] | null {
 }
 
 export async function saveBallot(_prev: SaveState, form: FormData): Promise<SaveState> {
-  const { data } = await auth.getSession();
-  const user = data?.user;
+  const user = await session();
   if (!user) redirect("/auth/sign-in");
+  if (form.get("household") !== user.id) return { error: "Your session changed. Reopen your private link before saving." };
+  const email = clean(form.get("email"), 200);
 
   const voterName = clean(form.get("voter_name"), 100);
   const voterPhone = clean(form.get("voter_phone"), 40) || null;
@@ -80,9 +81,10 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
   await sql`
     INSERT INTO ballots (user_id, user_email, voter_name, voter_phone, branch, connection, members,
                          party_size, party_names, weekends, preferred, favorite, comment, tree_person_id)
-    VALUES (${user.id}, ${user.email}, ${voterName}, ${voterPhone}, ${branch}, ${connection},
+    VALUES (${user.id}, ${email}, ${voterName}, ${voterPhone}, ${branch}, ${connection},
             ${JSON.stringify(members)}::jsonb, ${partySize}, ${partyNames}, ${weekends}::date[], ${preferred}::date[], ${favorite}, ${comment}, ${treePersonId})
     ON CONFLICT (user_id) DO UPDATE SET
+      user_email = EXCLUDED.user_email,
       voter_name = EXCLUDED.voter_name,
       voter_phone = EXCLUDED.voter_phone,
       branch = EXCLUDED.branch,
@@ -97,5 +99,5 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
       tree_person_id = EXCLUDED.tree_person_id,
       updated_at = now()
   `;
-  return { saved: true };
+  return { token: await editToken(user.id) };
 }

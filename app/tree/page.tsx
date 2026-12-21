@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/server";
+import { session } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { FamilyChart } from "@/components/family-chart";
 import { buildChart } from "@/lib/chart";
 import type { Member } from "@/lib/family";
 import { loadRecords } from "@/lib/tree-db";
-import { isAdmin } from "@/lib/weekends";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +19,7 @@ type Row = {
 };
 
 export default async function TreePage() {
-  const { data } = await auth.getSession();
-  const user = data?.user;
+  const user = await session();
   if (!user) redirect("/auth/sign-in");
 
   const rows = (await sql`
@@ -48,19 +46,19 @@ export default async function TreePage() {
       <section className="flex flex-wrap items-end justify-between gap-8">
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
           <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-rust">The family tree</p>
-          <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Alex &amp; Iola&apos;s family, so far</h1>
+          <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Alex &amp; Iola’s descendants</h1>
           <p className="max-w-[620px] text-[17px] leading-relaxed text-body">
             Every response fills in a branch. If someone&apos;s missing or in the wrong place, ask them to add
             themselves, or{" "}
             <Link href="/vote" className="font-semibold">{answered ? "update your own answers" : "add your family"}</Link>.
           </p>
-          {isAdmin(user.email) && (
+          {user.admin && (
             <p className="text-[15px]">
               <Link href="/tree/import" className="font-semibold">Load the tree from Ancestry or FamilySearch</Link>
             </p>
           )}
         </div>
-        <dl className="flex gap-8">
+        <dl className="flex gap-8 rounded-2xl bg-sage px-6 py-4">
           <div>
             <dt className="text-sm text-muted">On the tree</dt>
             <dd className="font-display text-[32px] font-medium">{chart.count}</dd>

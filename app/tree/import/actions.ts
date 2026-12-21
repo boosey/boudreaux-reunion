@@ -2,18 +2,16 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { auth } from "@/lib/auth/server";
+import { session } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
-import { isAdmin } from "@/lib/weekends";
 import { birthYear, type GedPerson } from "@/lib/gedcom";
 
 const MAX_PEOPLE = 20_000;
 
 async function requireOrganizer() {
-  const { data } = await auth.getSession();
-  const user = data?.user;
+  const user = await session();
   if (!user) redirect("/auth/sign-in");
-  if (!isAdmin(user.email)) throw new Error("Only organizers can change the family tree.");
+  if (!user.admin) throw new Error("Only organizers can change the family tree.");
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z\s'-]/g, "").replace(/\s+/g, " ").trim();
