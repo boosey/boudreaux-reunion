@@ -34,6 +34,7 @@ export async function saveBallot(
   for (const p of d.people) {
     if (p.ref) {
       const match = catalog.get(p.ref);
+      if (match && match.name!==p.name) p.uncertain=true;
       if (!match || match.dead !== p.dead)
         return {
           error:
@@ -65,8 +66,8 @@ export async function saveBallot(
       branch=excluded.branch,connection=excluded.connection,members=excluded.members,household=excluded.household,
       party_size=excluded.party_size,party_names=excluded.party_names,weekends=excluded.weekends,
       preferred=excluded.preferred,favorite=excluded.favorite,comment=excluded.comment,
-      tree_person_id=excluded.tree_person_id,updated_at=now()
+      tree_person_id=excluded.tree_person_id,reviewed_at=null,updated_at=now()
   `;
-  for (const path of ["/vote", "/tree", "/results"]) revalidatePath(path);
+  for (const path of ["/vote", "/tree", "/results", "/organizer"]) revalidatePath(path);
   return { token: await editToken(user.id) };
 }

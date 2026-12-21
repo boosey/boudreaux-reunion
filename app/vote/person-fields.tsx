@@ -1,4 +1,5 @@
 "use client";
+import { FAMILY_BRANCHES } from "@/lib/family";
 import { useState } from "react";
 import { Check, Search, Unlink } from "lucide-react";
 import { identity, roles, type Match, type Person } from "@/lib/household";
@@ -15,15 +16,17 @@ export function PersonFields({
   change: (p: Person) => void;
 }) {
   const [manual, setManual] = useState(false);
+  const [browse, setBrowse] = useState("");
   const self = p.role === "Self";
   const current = records.find((m) => m.ref === p.ref);
   const query = p.name.trim().toLowerCase();
   const used = new Set(people.filter((x) => x.id !== p.id).map(identity));
   const hits =
-    !manual && !p.ref && query.length > 1
+    !manual && !p.ref && (query.length > 1 || browse)
       ? records
           .filter(
             (m) =>
+              (!browse || m.branch === browse) &&
               !(self && m.dead) &&
               !used.has(m.ref) &&
               m.ref !== "u" + p.id &&
@@ -33,7 +36,7 @@ export function PersonFields({
                   (m.name + " " + m.maiden).toLowerCase().includes(word),
                 ),
           )
-          .slice(0, 6)
+          .slice(0, browse ? 50 : 6)
       : [];
   const reset = {
     attending: false,
@@ -70,11 +73,35 @@ export function PersonFields({
             value={p.name}
             onChange={(e) => {
               setManual(false);
-              change({ ...p, name: e.target.value, ref: "" });
+              change({ ...p, name: e.target.value });
             }}
           />
         </span>
       </label>
+      {self && !p.ref && (
+        <details className="browse">
+          <summary>Find me by family branch</summary>
+          <div className="flex flex-wrap gap-2 pt-3">
+            {["", ...FAMILY_BRANCHES].map((b) => (
+              <button
+                key={b}
+                type="button"
+                className="rounded-full border border-field px-3 py-2 aria-pressed:bg-ink aria-pressed:text-white"
+                aria-pressed={browse === b}
+                onClick={() => {
+                  setBrowse(b);
+                  setManual(false);
+                }}
+              >
+                {b || "All"}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+      {browse && !hits.length && !p.ref && (
+        <p>No match in this branch. You can still use your own name.</p>
+      )}
       {hits.length > 0 && (
         <div className="matches">
           <small>Is one of these the right person?</small>
@@ -118,8 +145,9 @@ export function PersonFields({
         <div className="notice">
           <Check size={18} />
           {current
-            ? "Linked to " + current.name
+            ? "Linked to " + current.name + (current.name!==p.name?" · Name correction for review":"")
             : "Original record missing"}{" "}
+          <small>Unlink to choose a different person. Correcting a name here leaves the original tree intact.</small>
           <button
             type="button"
             className="text-link"

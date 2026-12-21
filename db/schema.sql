@@ -31,6 +31,7 @@ CREATE TABLE ballots (
   -- Everyone the voter responds for: [{name, email, phone, relation, personId?}].
   members jsonb NOT NULL DEFAULT '[]'::jsonb,
   household jsonb,
+  reviewed_at timestamptz,
   party_size int NOT NULL CHECK (party_size BETWEEN 0 AND 50),
   party_names text[] NOT NULL DEFAULT '{}',
   -- Every weekend (by its Friday) the responder can make, in date order.

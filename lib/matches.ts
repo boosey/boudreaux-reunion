@@ -17,6 +17,14 @@ export async function matches() {
       maiden: "",
       dead: r.dead,
       branch: family.place.get(r.id)?.branch || "",
+      relatives: [
+        ...r.parents.map((id) => ({ ref: "r" + id, role: "Parent" })),
+        ...r.spouses.map((id) => ({ ref: "r" + id, role: "Spouse" })),
+        ...(family.children.get(r.id) || []).map((id) => ({
+          ref: "r" + id,
+          role: "Child",
+        })),
+      ],
       context: r.parents
         .map((id) => family.byId.get(id)?.name)
         .filter(Boolean)
@@ -44,7 +52,7 @@ export async function matches() {
   for (const { household, branch } of rows) {
     for (const p of household) {
       const ref = identity(p);
-      if (!results.has(ref) && ref.startsWith("u")) {
+      if ((!results.has(ref) || !p.ref) && ref.startsWith("u")) {
         results.set(ref, {
           ref,
           name: p.name,
@@ -53,12 +61,27 @@ export async function matches() {
           branch,
           context: household
             .filter(
-              (x) => x.target === p.id && /parent|Father|Mother/i.test(x.role),
+              (x) =>
+                !x.uncertain &&
+                x.target === p.id &&
+                /parent|Father|Mother/i.test(x.role),
             )
             .map((x) => x.name)
             .join(" & "),
         });
       }
+    }
+  }
+  for (const { household } of rows) {
+    for (const person of household) {
+      const target = household.find((t) => t.id === person.target);
+      if (!target || person.uncertain) continue;
+      const entry = results.get(identity(target));
+      if (!entry) continue;
+      entry.relatives ??= [];
+      const ref = identity(person);
+      if (!entry.relatives.some((r) => r.ref === ref))
+        entry.relatives.push({ ref, role: person.role });
     }
   }
   return [...results.values()];

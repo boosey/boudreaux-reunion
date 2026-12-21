@@ -19,7 +19,7 @@ export async function enter(_: string, form: FormData) {
   if (role === "invalid") return "That code didn’t match. Check your invitation and try again.";
   attempts.delete(ip);
   await signIn({ id: crypto.randomUUID(), admin: role === "organizer" });
-  redirect(role === "organizer" ? "/results" : "/vote");
+  redirect(role === "organizer" ? "/organizer" : "/vote");
 }
 
 export async function resume(_: string, form: FormData) {

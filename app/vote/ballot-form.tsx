@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import EditLink from "@/components/edit-link";
 import {
+  ancestry,
+  identity,
   blank,
   branches,
   unknown,
@@ -91,7 +93,12 @@ export default function BallotForm({
   token?: string;
   records: Match[];
 }) {
-  const [people, setPeople] = useState(() => restore(b));
+  const [people, setPeople] = useState(() => {
+    const known = new Set(records.map((m) => m.ref));
+    return restore(b).map((p) =>
+      p.ref && !known.has(p.ref) ? { ...p, ref: "", uncertain: true } : p,
+    );
+  });
   const me = people[0];
   const [branch, setBranch] = useState(b?.branch || unknown);
   const [connection, setConnection] = useState(b?.connection || "");
@@ -115,6 +122,28 @@ export default function BallotForm({
   const choices = guests.length ? available : [];
   const top = choices.length === 1 ? choices : choices.length ? favorites : [];
   const stage = stages[step];
+  const paths = ancestry(people);
+  const byRef = new Map(records.map((m) => [m.ref, m]));
+  const taken = new Set(people.map(identity));
+  const suggestions =
+    byRef
+      .get(me.ref)
+      ?.relatives?.filter((r) => !taken.has(r.ref) && byRef.has(r.ref)) || [];
+  const preview = paths.some((path) => path.length > 1) ? (
+    <div className="lineage">
+      <strong>Your branch</strong>
+      {paths.map((path) => (
+        <div key={path[0].id} className="flex flex-wrap items-center gap-2">
+          {path.map((p, i) => (
+            <span className="inline-flex items-center gap-1" key={p.id}>
+              {i > 0 && <ChevronRight aria-hidden size={14} />}
+              {p.name}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  ) : null;
   const data = {
     people,
     branch,
@@ -167,6 +196,14 @@ export default function BallotForm({
         warn("Enter a name or cancel to skip this relative.");
         return;
       }
+      const matched = byRef.get(editor.ref);
+      if (
+        branch === unknown &&
+        matched?.branch &&
+        parentRoles.includes(editor.role) &&
+        !editor.uncertain
+      )
+        setBranch(matched.branch);
       update({ ...editor, name: editor.name.trim() });
       edit(null);
       warn("");
@@ -210,8 +247,9 @@ export default function BallotForm({
   }
   const summary = (
     <div className="stack">
+      {preview}
       {[
-        [0, "Household", me.name + " · " + branch],
+        [0, "Household", [me.name,me.maiden&&"born "+me.maiden,branch,connection].filter(Boolean).join(" · ")],
         [
           1,
           "Family connections",
@@ -294,6 +332,7 @@ export default function BallotForm({
           <Link className="primary" href="/results">
             See weekend results <ArrowRight />
           </Link>
+          <Link href="/tree" className="text-link justify-center">Explore the family tree</Link>
           {summary}
           <a href="/vote" className="text-link">
             Edit my response
@@ -428,6 +467,58 @@ export default function BallotForm({
                       </select>
                     </label>
                   )}
+                  {preview}
+                  {suggestions.length > 0 && (
+                    <details className="contact">
+                      <summary>
+                        Relatives already on the tree ({suggestions.length})
+                      </summary>
+                      {suggestions.map(({ ref, role }) => {
+                        const m = byRef.get(ref)!;
+                        return (
+                          <button
+                            type="button"
+                            key={ref}
+                            className="text-link"
+                            onClick={() => {
+                              edit({
+                                ...blank(crypto.randomUUID(), role, me.id),
+                                name: m.name,
+                                maiden: m.maiden,
+                                ref,
+                                dead: m.dead,
+                              });
+                              focus();
+                            }}
+                          >
+                            <Plus size={16} />
+                            {m.name} · {role}
+                          </button>
+                        );
+                      })}
+                    </details>
+                  )}
+                  {paths.some(([p]) => p !== me && !p.ref) && (
+                    <div className="notice">
+                      <span>
+                        Which parent leads back to the Boudreaux family? Add
+                        their parents next, or continue if you’re unsure.
+                      </span>
+                      {paths
+                        .filter(([p]) => p !== me && !p.ref)
+                        .map(([p]) => (
+                          <button
+                            type="button"
+                            key={p.id}
+                            className="text-link"
+                            onClick={() => add(p, "Parent")}
+                          >
+                            <Plus size={16} />
+                            Add a parent for {p.name}
+                          </button>
+                        ))}
+                    </div>
+                  )}
                   <div className="branch-list">
                     {people.map((p) => (
                       <div key={p.id} className="relative-row">
@@ -466,7 +557,7 @@ export default function BallotForm({
                           <button
                             type="button"
                             className="text-link"
-                            onClick={() => add(p, "Spouse")}
+                            onClick={() => add(p, "Other")}
                           >
                             <Plus size={16} />
                             Other relative

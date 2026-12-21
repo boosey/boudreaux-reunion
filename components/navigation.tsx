@@ -46,7 +46,8 @@ export default function Navigation() {
         <p>We’re bringing together Alex and Iola’s family across the Irving, Jerry, Calvin and Clara Mae branches. Friends are welcome too.</p>
         <ol className="my-5 list-decimal space-y-3 pl-5">
           <li>Enter the family passcode from your invitation.</li>
-          <li>Find yourself on the tree or add your name. Include everyone you’re answering for.</li>
+          <li>Find yourself or enter your name. Add parents and relatives, even if they aren’t attending. It’s fine to leave gaps.</li>
+          <li>Check who’s coming. Choose which contact details to share and who wants reunion emails.</li>
           <li>Mark all the weekends you can attend from March through May. Rank up to three favorites and save.</li>
         </ol>
         <p>Save your private edit link to return on another device. If you lose it, ask an organizer.</p>

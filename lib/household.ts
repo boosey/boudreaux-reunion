@@ -48,6 +48,7 @@ export type Match = {
   maiden: string;
   dead: boolean;
   branch: string;
+  relatives?: { ref: string; role: string }[];
   context: string;
 };
 export type Legacy = {
@@ -153,4 +154,31 @@ export function validate(d: ResponseData) {
     new Set(d.available).size !== d.available.length
   )
     return "Check your weekend selections.";
+}
+
+// Follow only explicitly reported, confirmed parent relationships.
+export function ancestry(people: Person[], person = people[0]): Person[][] {
+  const parents = people.filter(
+    (p) =>
+      p.target === person.id && parentRoles.includes(p.role) && !p.uncertain,
+  );
+  if (!parents.length) return [[person]];
+  return parents.flatMap((parent) =>
+    ancestry(people, parent).map((path) => [...path, person]),
+  );
+}
+export function sharing(people: Person[]) {
+  const living = people.filter((p) => !p.dead);
+  return {
+    emails: Array.from(
+      new Set(
+        living
+          .filter((p) => p.updates && p.email)
+          .map((p) => p.email.toLowerCase()),
+      ),
+    ),
+    directory: living
+      .filter((p) => p.directory && (p.email || p.phone))
+      .map((p) => [p.name, p.phone, p.email]),
+  };
 }

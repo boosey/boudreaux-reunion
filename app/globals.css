@@ -606,3 +606,17 @@ a {
     font-size: 15px;
   }
 }
+.lineage {
+  display: grid;
+  gap: 12px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  border-radius: 18px;
+  padding: 20px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.lineage strong { color: #ffe0a2; }
+.matches { max-height: 340px; overflow-y: auto; }
+.browse summary { cursor: pointer; color: var(--color-rust); font-weight: 600; font-size: 15px; }
+.sheet label > small { margin-inline-start: 6px; }

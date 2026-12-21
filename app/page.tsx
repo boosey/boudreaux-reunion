@@ -28,6 +28,7 @@ export default async function Home() {
           <Link href="/tree" className="font-semibold text-rust hover:text-rust-dark">
             Family tree
           </Link>
+          {user.admin && <Link className="font-semibold text-rust" href="/organizer">Organizer dashboard</Link>}
           <Link href="/results" className="font-semibold text-rust">Weekend results</Link>
           <form action={signOut}><button className="underline">Sign out</button></form>
         </div>

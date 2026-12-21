@@ -133,6 +133,7 @@ export default async function TreePage() {
                 <summary className="cursor-pointer font-semibold">
                   {r.voter_name} · {r.branch}
                 </summary>
+                {r.household.length===1&&<p>No additional relationships reported.</p>}
                 {r.household.slice(1).map((p) => (
                   <p className="mt-3" key={p.id}>
                     {p.name}
@@ -150,16 +151,14 @@ export default async function TreePage() {
         <div className="flex flex-col gap-2 text-[15px] text-muted">
           {chart.loose.length > 0 && (
             <p>
-              Not on the chart yet, because we can&apos;t tell who their parents
-              are:{" "}
+              Connections still to place —{" "}
               {chart.loose
                 .map(
                   (p) =>
                     `${p.name}${p.branch ? ` (${p.branch}'s branch)` : ""}`,
                 )
                 .join(", ")}
-              . Choosing yourself on the tree in your response, or adding a
-              parent, puts them in place.
+              . Check your response for missing parents or ask an organizer for help.
             </p>
           )}
           {chart.friends > 0 && (
