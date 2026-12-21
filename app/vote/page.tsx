@@ -10,21 +10,14 @@ export default async function VotePage() {
   const user = data?.user;
   if (!user) redirect("/auth/sign-in");
 
+  // weekends is kept in the order it was saved: top choice first.
   const existing = await sql`
-    SELECT voter_name, branch, party_size, party_names,
-           ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(weekends) d) AS weekends,
+    SELECT voter_name, voter_phone, branch, connection, members, party_names,
+           ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(weekends) WITH ORDINALITY AS u(d, i) ORDER BY i) AS weekends,
            to_char(favorite, 'YYYY-MM-DD') AS favorite, comment
     FROM ballots WHERE user_id = ${user.id}
   `;
   const ballot = (existing[0] as Ballot | undefined) ?? null;
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Pick the weekends that work</h1>
-        <p className="mt-1 text-amber-950/80">Signed in as {user.email}</p>
-      </div>
-      <BallotForm ballot={ballot} defaultName={user.name ?? ""} />
-    </div>
-  );
+  return <BallotForm ballot={ballot} email={user.email} defaultName={user.name ?? ""} />;
 }

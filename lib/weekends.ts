@@ -2,6 +2,9 @@
 // it is stored by its Friday date (YYYY-MM-DD).
 export type Weekend = { friday: string; label: string; note?: string };
 
+// How many weekends one response may pick, in order of preference.
+export const MAX_PICKS = 3;
+
 const NOTES: Record<string, string> = {
   "2027-03-26": "Easter weekend",
   "2027-05-07": "Mother's Day weekend",
@@ -34,6 +37,10 @@ export const WEEKENDS: Weekend[] = (() => {
 
 export const WEEKEND_SET = new Set(WEEKENDS.map((w) => w.friday));
 
+export function weekendFor(friday: string): Weekend | undefined {
+  return WEEKENDS.find((w) => w.friday === friday);
+}
+
 export const BRANCHES = [
   "Irving",
   "Jerry",
@@ -41,6 +48,8 @@ export const BRANCHES = [
   "Clara Mae",
   "Other / friend of the family",
 ] as const;
+
+export const FRIEND_BRANCH = "Other / friend of the family";
 
 export function isAdmin(email: string | undefined | null): boolean {
   if (!email) return false;
