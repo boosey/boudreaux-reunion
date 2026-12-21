@@ -34,26 +34,26 @@ body {
 }
 
 @layer components {
-.field {
-  height: 2.875rem;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-field);
-  border-radius: 0.625rem;
-  background: var(--color-paper);
-  padding: 0 0.75rem;
-  font-size: 1rem;
-  color: var(--color-ink);
-}
-.field:focus {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 1px;
-  border-color: var(--color-rust);
-}
-textarea.field {
-  height: auto;
-  padding: 0.75rem;
-}
+  .field {
+    height: 2.875rem;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--color-field);
+    border-radius: 0.625rem;
+    background: var(--color-paper);
+    padding: 0 0.75rem;
+    font-size: 1rem;
+    color: var(--color-ink);
+  }
+  .field:focus {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 1px;
+    border-color: var(--color-rust);
+  }
+  textarea.field {
+    height: auto;
+    padding: 0.75rem;
+  }
 }
 
 /* Family tree chart: each family hangs its children from a line below the couple. */
@@ -121,15 +121,44 @@ textarea.field {
   border-left: 2px solid #b9a68d;
 }
 
-button:enabled { cursor: pointer; }
-button, a { transition: background-color .18s, box-shadow .18s; }
-.shell { flex: 1; width: min(100%, 76rem); margin: auto; padding: clamp(24px,4vw,56px) 5%; }
-.shell h1 { letter-spacing: -.04em; }
-.shell :where(.bg-white.border) { box-shadow: 0 5px 20px #1e392409; }
-.shell p, .shell strong { overflow-wrap: anywhere; }
-.shell p a { color: var(--color-rust); text-decoration: underline; text-underline-offset: .2em; }
-.shell:has(.invitation) { display: flex; width: 100%; padding: 0; }
-.shell:has(.invitation) + footer { display: none; }
+button:enabled {
+  cursor: pointer;
+}
+button,
+a {
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s;
+}
+.shell {
+  flex: 1;
+  width: min(100%, 76rem);
+  margin: auto;
+  padding: clamp(24px, 4vw, 56px) 5%;
+}
+.shell h1 {
+  letter-spacing: -0.04em;
+}
+.shell :where(.bg-white.border) {
+  box-shadow: 0 5px 20px #1e392409;
+}
+.shell p,
+.shell strong {
+  overflow-wrap: anywhere;
+}
+.shell p a {
+  color: var(--color-rust);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.shell:has(.invitation) {
+  display: flex;
+  width: 100%;
+  padding: 0;
+}
+.shell:has(.invitation) + footer {
+  display: none;
+}
 .invitation {
   width: 100%;
   min-height: max(660px, 100svh - 77px);
@@ -137,45 +166,443 @@ button, a { transition: background-color .18s, box-shadow .18s; }
   text-align: center;
   padding: max(42px, 6svh) 16px max(260px, 33svh);
 }
-.invite-copy { margin: auto; max-width: 780px; }
-.season {
-  display: flex; align-items: center; justify-content: center; gap: 18px;
-  color: #944120; font-size: 14px; font-weight: 750; text-transform: uppercase; letter-spacing: .22em;
+.invite-copy {
+  margin: auto;
+  max-width: 780px;
 }
-.season::before, .season::after { content: ""; width: 48px; height: 1px; background: currentColor; }
+.season {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  color: #944120;
+  font-size: 14px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+}
+.season::before,
+.season::after {
+  content: "";
+  width: 48px;
+  height: 1px;
+  background: currentColor;
+}
 .invitation h1 {
   font-family: "Fraunces Variable", Georgia, serif;
-  font-size: clamp(60px,min(7.6vw,12svh),124px);
-  font-weight: 550; line-height: .98; margin: 18px 0 22px;
+  font-size: clamp(60px, min(7.6vw, 12svh), 124px);
+  font-weight: 550;
+  line-height: 0.98;
+  margin: 18px 0 22px;
 }
-.invitation em { font-size: .83em; font-weight: 425; }
-.intro { margin: auto; max-width: 460px; font-size: clamp(18px,1.5vw,22px); line-height: 1.45; text-wrap: balance; }
-.entry { max-width: 490px; margin: 28px auto 0; }
+.invitation em {
+  font-size: 0.83em;
+  font-weight: 425;
+}
+.intro {
+  margin: auto;
+  max-width: 460px;
+  font-size: clamp(18px, 1.5vw, 22px);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.entry {
+  max-width: 490px;
+  margin: 28px auto 0;
+}
 .access-bar {
-  display: flex; padding: 6px; border-radius: 40px; background: var(--color-paper);
-  box-shadow: 0 6px 22px #653e191c, 0 0 0 1px #75552c38;
+  display: flex;
+  padding: 6px;
+  border-radius: 40px;
+  background: var(--color-paper);
+  box-shadow:
+    0 6px 22px #653e191c,
+    0 0 0 1px #75552c38;
 }
-.access-bar label, .access-bar button { display: flex; align-items: center; gap: 10px; padding: 0 20px; height: 52px; }
-.access-bar label { min-width: 0; flex: 1; color: var(--color-muted); }
-.access-bar input { width: 0; flex: 1; color: var(--color-ink); font-size: 16px; }
-.access-bar input::placeholder { color: var(--color-muted); }
+.access-bar label,
 .access-bar button {
-  justify-content: center; border-radius: 40px; background: var(--color-ink);
-  color: white; font-size: 16px; font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  height: 52px;
 }
-.access-bar button:hover { background: var(--color-rust); }
-.entry [role=alert] { margin-top: 12px; }
-@media(max-aspect-ratio: 6/5) {
-  .invitation { background-size: auto 112%; }
+.access-bar label {
+  min-width: 0;
+  flex: 1;
+  color: var(--color-muted);
 }
-@media(max-width: 650px) {
-  .invitation { padding: 64px 18px 250px; background-size: auto 105%; }
-  .invitation h1 { font-size: 14vw; }
-  .season { font-size: 12px; }
-  .entry { max-width: 380px; }
-  .access-bar { display: grid; gap: 10px; padding: 0; background: none; box-shadow: none; }
-  .access-bar label { background: var(--color-paper); border: 1px solid #75552c55; border-radius: 40px; }
+.access-bar input {
+  width: 0;
+  flex: 1;
+  color: var(--color-ink);
+  font-size: 16px;
+}
+.access-bar input::placeholder {
+  color: var(--color-muted);
+}
+.access-bar button {
+  justify-content: center;
+  border-radius: 40px;
+  background: var(--color-ink);
+  color: white;
+  font-size: 16px;
+  font-weight: 650;
+}
+.access-bar button:hover {
+  background: var(--color-rust);
+}
+.entry [role="alert"] {
+  margin-top: 12px;
+}
+@media (max-aspect-ratio: 6/5) {
+  .invitation {
+    background-size: auto 112%;
+  }
+}
+@media (max-width: 650px) {
+  .invitation {
+    padding: 64px 18px 250px;
+    background-size: auto 105%;
+  }
+  .invitation h1 {
+    font-size: 14vw;
+  }
+  .season {
+    font-size: 12px;
+  }
+  .entry {
+    max-width: 380px;
+  }
+  .access-bar {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .access-bar label {
+    background: var(--color-paper);
+    border: 1px solid #75552c55;
+    border-radius: 40px;
+  }
 }
 .tree-canvas {
-  background: radial-gradient(#ccdbcc 1px, transparent 1px) 0 0 / 18px 18px, #f5f8ef;
+  background:
+    radial-gradient(#ccdbcc 1px, transparent 1px) 0 0 / 18px 18px,
+    #f5f8ef;
+}
+
+/* Household response */
+.journey:has(aside) {
+  display: grid;
+  grid-template-columns: 255px minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: start;
+}
+.journey aside {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.trip-banner {
+  border-radius: 20px;
+  padding: 26px 12px 90px;
+  text-align: center;
+  background: #ffe9bf url(/bayou.webp) center bottom/auto 110%;
+}
+.trip-banner strong {
+  display: block;
+  font:
+    550 26px/1.05 "Fraunces Variable",
+    Georgia,
+    serif;
+  margin-top: 7px;
+  letter-spacing: -1px;
+}
+.trip-banner span,
+.step-line {
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  color: #92411d;
+}
+.journey nav {
+  display: grid;
+  gap: 5px;
+}
+.journey nav button,
+.pick,
+.primary,
+.secondary,
+.text-link,
+.toggle,
+.notice,
+.actions,
+.review-row,
+.step-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+.journey nav button {
+  border-radius: 14px;
+  padding: 14px 18px;
+  text-align: left;
+  font-size: 16px;
+}
+.journey nav button[aria-current],
+.primary {
+  background: var(--color-ink);
+  color: white;
+}
+.journey nav button:disabled {
+  opacity: 0.56;
+}
+.journey nav button:enabled:not([aria-current]):hover,
+.secondary:hover,
+.pick:hover {
+  background: var(--color-sage);
+}
+.sheet {
+  min-width: 0;
+  padding: clamp(22px, 4vw, 52px);
+  border: 1px solid var(--color-line);
+  border-radius: 28px;
+  background: white;
+  box-shadow: 0 16px 52px #10392c09;
+}
+.step-line,
+.review-row,
+.actions {
+  justify-content: space-between;
+}
+.step-line progress {
+  width: 29%;
+  height: 8px;
+  border-radius: 9px;
+  overflow: hidden;
+  accent-color: var(--color-rust);
+  background: var(--color-blush);
+  border: 0;
+}
+.step-line progress::-webkit-progress-bar {
+  background: var(--color-blush);
+}
+.step-line progress::-webkit-progress-value {
+  background: var(--color-rust);
+}
+.sheet h1,
+.sheet h2,
+.desk h2 {
+  font:
+    500 clamp(32px, 3.3vw, 48px)/1.08 "Fraunces Variable",
+    Georgia,
+    serif;
+  margin: 20px 0 12px;
+}
+.sheet h1:focus {
+  outline: none;
+}
+.sheet h2,
+.desk h2 {
+  font-size: 26px;
+}
+.hint {
+  margin-bottom: 28px;
+  color: var(--color-muted);
+  line-height: 1.55;
+  max-width: 56ch;
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 18px;
+}
+.sheet label,
+.desk label {
+  font-size: 15px;
+  font-weight: 650;
+}
+.sheet small,
+.desk small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.sheet :is(button, div, span, summary) > small,
+.sheet .field {
+  display: block;
+}
+.sheet .field {
+  margin-top: 7px;
+  min-height: 52px;
+  font-weight: 400;
+  background: white;
+}
+.input-icon {
+  position: relative;
+  display: block;
+}
+.input-icon svg {
+  position: absolute;
+  top: 17px;
+  left: 15px;
+}
+.input-icon input {
+  padding-left: 44px;
+}
+.secondary,
+.primary {
+  border-radius: 99px;
+  min-height: 52px;
+  padding: 12px 22px;
+  justify-content: center;
+  font-size: 16px;
+}
+.primary:hover {
+  background: var(--color-rust);
+}
+.secondary {
+  border: 1px dashed var(--color-field);
+}
+.text-link {
+  color: var(--color-rust);
+  min-height: 44px;
+  gap: 5px;
+  font-size: 15px;
+}
+.text-link:hover {
+  text-decoration: underline;
+}
+.matches,
+.contact,
+.pick,
+.relative-row {
+  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  padding: 16px 18px;
+  overflow-wrap: anywhere;
+}
+.matches {
+  background: var(--color-paper);
+}
+.matches button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  padding: 12px 0;
+  color: var(--color-rust);
+  border-top: 1px solid var(--color-line);
+  font-weight: 650;
+}
+.notice {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--color-sage);
+  flex-wrap: wrap;
+  font-size: 15px;
+  font-weight: 500;
+}
+.notice.block {
+  display: block;
+}
+.actions {
+  border-top: 1px solid var(--color-line);
+  padding-top: 24px;
+  margin-top: 30px;
+}
+.branch-list {
+  display: grid;
+  gap: 14px;
+  position: relative;
+}
+.relative-row {
+  position: relative;
+  background: var(--color-paper);
+}
+.relative-row:not(:first-child) {
+  margin-left: 20px;
+  overflow: visible;
+}
+.relative-row:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: calc(50% + 18px);
+  left: -15px;
+  top: -17px;
+  border: solid var(--color-field);
+  border-width: 0 0 2px 2px;
+  border-radius: 0 0 0 10px;
+}
+.toggle,
+.contact summary {
+  cursor: pointer;
+  min-height: 42px;
+}
+.contact summary {
+  font-weight: 700;
+}
+.toggle input {
+  accent-color: var(--color-rust);
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.pick:has(:checked),
+.pick[aria-pressed="true"] {
+  background: #ecf6ee;
+  border-color: var(--color-rust);
+}
+.review-row {
+  border-bottom: 1px solid var(--color-line);
+  padding-bottom: 16px;
+  align-items: start;
+}
+.review-row p {
+  color: var(--color-muted);
+  font-weight: 400;
+  margin-top: 4px;
+}
+@media (max-width: 980px) {
+  .journey:has(aside) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .journey aside {
+    position: static;
+    gap: 5px;
+  }
+  .journey nav {
+    display: flex;
+    justify-content: space-around;
+  }
+  .journey nav button {
+    font-size: 0;
+    padding: 12px;
+    gap: 0;
+  }
+  .journey nav .ml-auto,
+  .trip-banner {
+    display: none;
+  }
+  .sheet {
+    padding: 22px 16px;
+    border-radius: 18px;
+  }
+  .sheet .actions {
+    gap: 6px;
+  }
+  .sheet .primary {
+    padding: 12px 16px;
+    font-size: 15px;
+  }
 }
