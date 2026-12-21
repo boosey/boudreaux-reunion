@@ -23,12 +23,14 @@ function parseMembers(raw: string): Member[] | null {
   return list.map((m) => {
     const o = (m ?? {}) as Record<string, unknown>;
     const relation = clean(o.relation, 40);
-    return {
+    const member: Member = {
       name: clean(o.name, 100),
       email: clean(o.email, 200),
       phone: clean(o.phone, 40),
       relation: isRelation(relation) ? relation : "",
     };
+    if (typeof o.personId === "number" && Number.isInteger(o.personId) && o.personId > 0) member.personId = o.personId;
+    return member;
   });
 }
 
@@ -44,6 +46,7 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
   const weekends = [...new Set(form.getAll("weekends").map(String))].filter((w) => WEEKEND_SET.has(w));
   const comment = clean(form.get("comment"), 1000) || null;
   const members = parseMembers(String(form.get("members") ?? ""));
+  const personRaw = Number(form.get("tree_person_id") || 0);
 
   if (!voterName) return { error: "Please enter your name." };
   if (!(BRANCHES as readonly string[]).includes(branch))
@@ -57,15 +60,25 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
   if (members.some((m) => !m.name)) return { error: "Every person you add needs a name. Remove any empty ones." };
   if (members.length > MAX_MEMBERS) return { error: `You can respond for up to ${MAX_MEMBERS} other people.` };
 
+  // Only keep tree links to people who are really on the tree.
+  const linked = [personRaw, ...members.map((m) => m.personId ?? 0)].filter((n) => Number.isInteger(n) && n > 0);
+  const known = new Set(
+    linked.length
+      ? ((await sql`SELECT id FROM tree_people WHERE id = ANY(${linked}::int[])`) as { id: number }[]).map((r) => r.id)
+      : [],
+  );
+  const treePersonId = known.has(personRaw) ? personRaw : null;
+  for (const m of members) if (m.personId !== undefined && !known.has(m.personId)) delete m.personId;
+
   const partySize = 1 + members.length;
   const partyNames = members.map((m) => m.name);
   const favorite = weekends[0];
 
   await sql`
     INSERT INTO ballots (user_id, user_email, voter_name, voter_phone, branch, connection, members,
-                         party_size, party_names, weekends, favorite, comment)
+                         party_size, party_names, weekends, favorite, comment, tree_person_id)
     VALUES (${user.id}, ${user.email}, ${voterName}, ${voterPhone}, ${branch}, ${connection},
-            ${JSON.stringify(members)}::jsonb, ${partySize}, ${partyNames}, ${weekends}::date[], ${favorite}, ${comment})
+            ${JSON.stringify(members)}::jsonb, ${partySize}, ${partyNames}, ${weekends}::date[], ${favorite}, ${comment}, ${treePersonId})
     ON CONFLICT (user_id) DO UPDATE SET
       voter_name = EXCLUDED.voter_name,
       voter_phone = EXCLUDED.voter_phone,
@@ -77,6 +90,7 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
       weekends = EXCLUDED.weekends,
       favorite = EXCLUDED.favorite,
       comment = EXCLUDED.comment,
+      tree_person_id = EXCLUDED.tree_person_id,
       updated_at = now()
   `;
   return { saved: true };

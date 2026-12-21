@@ -7,34 +7,49 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 const ORDINALS = ["1st", "2nd", "3rd"];
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-type Week = { start: number; days: { n: number; out: boolean }[]; friday: string };
-type Month = { year: number; month: number; weeks: Week[] };
+// One Monday-first row. Days outside the month are null, so a month never
+// shows another month's dates.
+type Row = { monday: number; days: (number | null)[]; friday: string };
+type Month = { year: number; month: number; rows: Row[]; splits: string[] };
 
-// Monday-first weeks, so each Friday–Sunday sits together at the end of a row.
 const MONTHS: Month[] = (() => {
   const first = new Date(WEEKENDS[0].friday + "T00:00:00Z");
-  const last = new Date(WEEKENDS[WEEKENDS.length - 1].friday + "T00:00:00Z");
+  const lastSunday = new Date(Date.parse(WEEKENDS[WEEKENDS.length - 1].friday + "T00:00:00Z") + 2 * DAY);
   const months: Month[] = [];
-  for (let y = first.getUTCFullYear(), m = first.getUTCMonth(); y < last.getUTCFullYear() || (y === last.getUTCFullYear() && m <= last.getUTCMonth()); m === 11 ? (y++, (m = 0)) : m++) {
-    const start1 = Date.UTC(y, m, 1);
-    const endN = Date.UTC(y, m + 1, 0);
-    const start = start1 - ((new Date(start1).getUTCDay() + 6) % 7) * DAY;
-    const end = endN + (6 - ((new Date(endN).getUTCDay() + 6) % 7)) * DAY;
-    const weeks: Week[] = [];
-    for (let t = start; t <= end; t += 7 * DAY) {
-      weeks.push({
-        start: t,
-        friday: iso(t + 4 * DAY),
-        days: Array.from({ length: 7 }, (_, i) => {
-          const d = new Date(t + i * DAY);
-          return { n: d.getUTCDate(), out: d.getUTCMonth() !== m };
-        }),
+  let y = first.getUTCFullYear();
+  let m = first.getUTCMonth();
+  while (y < lastSunday.getUTCFullYear() || (y === lastSunday.getUTCFullYear() && m <= lastSunday.getUTCMonth())) {
+    const start = Date.UTC(y, m, 1);
+    const end = Date.UTC(y, m + 1, 0);
+    const rows: Row[] = [];
+    const splits: string[] = [];
+    for (let monday = start - ((new Date(start).getUTCDay() + 6) % 7) * DAY; monday <= end; monday += 7 * DAY) {
+      const days = Array.from({ length: 7 }, (_, i) => {
+        const t = monday + i * DAY;
+        return t >= start && t <= end ? new Date(t).getUTCDate() : null;
       });
+      const friday = iso(monday + 4 * DAY);
+      const inMonth = days.slice(4).filter((d) => d !== null).length;
+      if (WEEKEND_SET.has(friday) && inMonth > 0 && inMonth < 3) splits.push(friday);
+      rows.push({ monday, days, friday });
     }
-    months.push({ year: y, month: m, weeks });
+    months.push({ year: y, month: m, rows, splits });
+    if (m === 11) {
+      y++;
+      m = 0;
+    } else m++;
   }
   return months;
 })();
+
+function splitCaption(friday: string, month: number) {
+  const w = weekendFor(friday)!;
+  const friMonth = new Date(friday + "T00:00:00Z").getUTCMonth();
+  const sunMonth = new Date(Date.parse(friday + "T00:00:00Z") + 2 * DAY).getUTCMonth();
+  return friMonth === month
+    ? `${w.label} continues into ${MONTH_NAMES[sunMonth]}.`
+    : `${w.label} starts in ${MONTH_NAMES[friMonth]}.`;
+}
 
 export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; onToggle: (friday: string) => void }) {
   return (
@@ -48,37 +63,56 @@ export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; 
             <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div>
             <div className="text-rust">Fri</div><div className="text-rust">Sat</div><div className="text-rust">Sun</div>
           </div>
-          {m.weeks.map((w) => {
-            const open = WEEKEND_SET.has(w.friday);
-            const rank = picks.indexOf(w.friday);
+          {m.rows.map((r) => {
+            const weekend = r.days.slice(4);
+            const firstIn = weekend.findIndex((d) => d !== null);
+            const count = weekend.filter((d) => d !== null).length;
+            const info = WEEKEND_SET.has(r.friday) && count > 0 ? weekendFor(r.friday) : undefined;
+            const rank = picks.indexOf(r.friday);
             const on = rank >= 0;
-            const info = weekendFor(w.friday);
+            const split = count < 3;
+            // Friday is in this month: the weekend carries on past the right edge.
+            const startsHere = firstIn === 0;
             return (
-              <div key={w.start} className="grid grid-cols-7 gap-1">
-                {w.days.slice(0, 4).map((d, i) => (
-                  <div key={i} aria-hidden="true" className={`flex h-[46px] items-center justify-center text-sm ${d.out ? "text-faint" : "text-body"}`}>
-                    {d.n}
-                  </div>
-                ))}
-                {open && info ? (
+              <div key={r.monday} className="grid grid-cols-7 gap-1">
+                {r.days.map((d, i) =>
+                  info && i >= 4 && d !== null ? null : (
+                    <div
+                      key={i}
+                      aria-hidden="true"
+                      className={`flex h-[46px] items-center justify-center text-sm ${i >= 4 ? "text-faint" : "text-body"}`}
+                    >
+                      {d ?? ""}
+                    </div>
+                  ),
+                )}
+                {info && (
                   <button
                     type="button"
-                    onClick={() => onToggle(w.friday)}
+                    onClick={() => onToggle(r.friday)}
                     aria-pressed={on}
                     aria-label={`${info.label}${info.note ? `, ${info.note}` : ""}${on ? `, your ${ORDINALS[rank]} choice` : ""}`}
-                    className={`relative col-span-3 grid h-[46px] cursor-pointer grid-cols-3 items-center rounded-xl border transition-shadow hover:shadow-[0_0_0_2px_#9A4A16] motion-reduce:transition-none ${
+                    style={{ gridColumn: `${5 + firstIn} / span ${count}`, gridRow: 1 }}
+                    className={`relative grid h-[46px] cursor-pointer items-center border transition-shadow hover:shadow-[0_0_0_2px_#9A4A16] motion-reduce:transition-none ${
                       on ? "border-rust bg-rust text-white" : "border-peach-line bg-peach text-ink"
+                    } ${
+                      !split
+                        ? "rounded-xl"
+                        : startsHere
+                          ? `rounded-l-xl border-r-2 [border-right-style:dashed] ${on ? "border-r-[#F6D9C2]" : "border-r-[#8A7B67]"}`
+                          : `rounded-r-xl border-l-2 [border-left-style:dashed] ${on ? "border-l-[#F6D9C2]" : "border-l-[#8A7B67]"}`
                     }`}
                   >
-                    {w.days.slice(4).map((d, i) => (
-                      <span
-                        key={i}
-                        className={`text-[15px] font-semibold ${d.out ? (on ? "text-[#F1D3BC]" : "text-[#7A6955]") : ""}`}
-                      >
-                        {d.n}
-                      </span>
-                    ))}
-                    {on && (
+                    <span className="grid h-full items-center" style={{ gridTemplateColumns: `repeat(${count}, 1fr)` }}>
+                      {weekend
+                        .filter((d) => d !== null)
+                        .map((d) => (
+                          <span key={d} className="text-center text-[15px] font-semibold">
+                            {d}
+                          </span>
+                        ))}
+                    </span>
+                    {on && startsHere && (
                       <span className="absolute -top-2.5 -right-1.5 flex h-5 min-w-[30px] items-center justify-center rounded-full bg-ink px-1.5 text-[11px] font-semibold text-white">
                         {ORDINALS[rank]}
                       </span>
@@ -87,16 +121,16 @@ export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; 
                       <span aria-hidden="true" className={`absolute bottom-[5px] left-1/2 -ml-0.5 size-[5px] rounded-full ${on ? "bg-white" : "bg-moss"}`} />
                     )}
                   </button>
-                ) : (
-                  w.days.slice(4).map((d, i) => (
-                    <div key={i + 4} aria-hidden="true" className="flex h-[46px] items-center justify-center text-sm text-faint">
-                      {d.n}
-                    </div>
-                  ))
                 )}
               </div>
             );
           })}
+          {m.splits.map((f) => (
+            <p key={f} className="text-[13px] leading-snug text-muted">
+              <span aria-hidden="true" className="mr-1.5 inline-block h-3 w-4 rounded-sm border-2 border-dashed border-[#8A7B67] align-[-1px]" />
+              {splitCaption(f, m.month)} Tapping either part picks all three days.
+            </p>
+          ))}
         </div>
       ))}
     </div>

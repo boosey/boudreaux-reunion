@@ -20,7 +20,9 @@ function Generations({ generations }: { generations: TreeGeneration[] }) {
                       ? "border-ink bg-ink text-white"
                       : p.mine
                         ? "border-peach-line bg-white text-ink"
-                        : "border-line bg-white text-ink"
+                        : p.record
+                          ? "border-[1.5px] border-dashed border-[#8A7B67] bg-white text-ink"
+                          : "border-line bg-white text-ink"
                   }`}
                 >
                   <span className="text-sm font-semibold">{p.name}</span>
