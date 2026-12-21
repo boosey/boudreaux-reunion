@@ -1,8 +1,65 @@
-import { createNeonAuth } from "@neon/auth/next/server";
+import { EncryptJWT, jwtDecrypt } from "jose";
+import { cookies } from "next/headers";
+import { createHash, timingSafeEqual } from "node:crypto";
 
-export const auth = createNeonAuth({
-  baseUrl: process.env.NEON_AUTH_BASE_URL!,
-  cookies: {
-    secret: process.env.NEON_AUTH_COOKIE_SECRET!,
-  },
-});
+const cookie = "reunion-session";
+export type Session = { id: string; admin: boolean };
+
+function key() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) throw new Error("Configure SESSION_SECRET with at least 32 random characters.");
+  return createHash("sha256").update(secret).digest();
+}
+
+export function checkCode(input: string) {
+  const family = process.env.FAMILY_PASSCODE;
+  const organizer = process.env.ORGANIZER_PASSCODE;
+  if (!family || family.length < 8 || family === organizer || !process.env.SESSION_SECRET ||
+      process.env.SESSION_SECRET.length < 32) return "unconfigured";
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  const supplied = digest(input);
+  if (organizer && organizer.length >= 16 && timingSafeEqual(supplied, digest(organizer))) return "organizer";
+  return timingSafeEqual(supplied, digest(family)) ? "family" : "invalid";
+}
+
+async function issue({ id, admin }: Session, purpose: "edit" | "session", seconds: number) {
+  return new EncryptJWT({ admin }).setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+    .setSubject(id).setAudience(purpose).setIssuedAt().setExpirationTime(Math.floor(Date.now()/1000) + seconds)
+    .encrypt(key());
+}
+
+async function read(token: string, audience: "edit" | "session"): Promise<Session | null> {
+  if (!token || token.length > 2048) return null;
+  try {
+    const { payload } = await jwtDecrypt(token, key(), {
+      audience, keyManagementAlgorithms: ["dir"], contentEncryptionAlgorithms: ["A256GCM"],
+    });
+    if (!payload.sub || !payload.exp) return null;
+    return { id: payload.sub, admin: audience === "session" && payload.admin === true };
+  } catch {
+    return null;
+  }
+}
+
+export async function session() {
+  return read((await cookies()).get(cookie)?.value ?? "", "session");
+}
+
+export async function signIn(user: Session) {
+  const maxAge = user.admin ? 8 * 3600 : 30 * 86400;
+  (await cookies()).set(cookie, await issue(user, "session", maxAge), {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge,
+  });
+}
+
+export async function clearSession() {
+  (await cookies()).delete(cookie);
+}
+
+export function editToken(id: string) {
+  return issue({ id, admin: false }, "edit", 365 * 86400);
+}
+
+export function readEditToken(token: string) {
+  return read(token, "edit");
+}

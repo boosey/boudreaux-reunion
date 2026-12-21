@@ -1,0 +1,35 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { checkCode, clearSession, readEditToken, signIn } from "@/lib/auth/server";
+
+// Best-effort burst protection per warm Vercel instance.
+const attempts = new Map<string, { until: number; count: number }>();
+
+export async function enter(_: string, form: FormData) {
+  const ip = (await headers()).get("x-vercel-forwarded-for") ?? "local";
+  const now = Date.now();
+  for (const [k, v] of attempts) if (v.until <= now) attempts.delete(k);
+  const bucket = attempts.get(ip) ?? { until: now + 60000, count: 0 };
+  attempts.set(ip, bucket);
+  if (++bucket.count > 10) return "Too many attempts. Try again in a minute.";
+  const role = checkCode(String(form.get("code") ?? "").trim());
+  if (role === "unconfigured") return "Access is not set up yet. Please contact the organizer.";
+  if (role === "invalid") return "That code didn’t match. Check your invitation and try again.";
+  attempts.delete(ip);
+  await signIn({ id: crypto.randomUUID(), admin: role === "organizer" });
+  redirect(role === "organizer" ? "/results" : "/vote");
+}
+
+export async function resume(_: string, form: FormData) {
+  const user = await readEditToken(String(form.get("token") ?? ""));
+  if (!user) return "This link is invalid or expired. Ask the organizer for a new link.";
+  await signIn(user);
+  redirect("/vote");
+}
+
+export async function signOut() {
+  await clearSession();
+  redirect("/");
+}

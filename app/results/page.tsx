@@ -1,13 +1,15 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/server";
+import EditLink from "@/components/edit-link";
+import { session, editToken } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
-import { BRANCHES, FRIEND_BRANCH, WEEKENDS, isAdmin, weekendFor } from "@/lib/weekends";
+import { BRANCHES, FRIEND_BRANCH, WEEKENDS, weekendFor } from "@/lib/weekends";
 import { CONNECTIONS, type Member } from "@/lib/family";
 
 export const dynamic = "force-dynamic";
 
 type Row = {
   voter_name: string;
+  user_id: string;
   user_email: string;
   voter_phone: string | null;
   branch: string;
@@ -36,13 +38,12 @@ function ranked(r: Row): string[] {
 }
 
 export default async function ResultsPage() {
-  const { data } = await auth.getSession();
-  const user = data?.user;
+  const user = await session();
   if (!user) redirect("/auth/sign-in");
-  const admin = isAdmin(user.email);
+  const admin = user.admin;
 
   const rows = (await sql`
-    SELECT voter_name, user_email, voter_phone, branch, connection, members, party_size, party_names,
+    SELECT user_id, voter_name, user_email, voter_phone, branch, connection, members, party_size, party_names,
            ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(weekends) WITH ORDINALITY AS u(d, i) ORDER BY i) AS weekends,
            CASE WHEN preferred IS NULL THEN NULL ELSE
              ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(preferred) WITH ORDINALITY AS u(d, i) ORDER BY i) END AS preferred,
@@ -51,6 +52,7 @@ export default async function ResultsPage() {
     FROM ballots ORDER BY updated_at DESC
   `) as Row[];
 
+  const links = admin ? await Promise.all(rows.map(r => editToken(r.user_id))) : [];
   const totalPeople = rows.reduce((n, r) => n + r.party_size, 0);
   const tallies = WEEKENDS.map((w) => {
     const ranks = [0, 0, 0];
@@ -79,7 +81,7 @@ export default async function ResultsPage() {
     const names = new Set([...r.party_names, r.voter_name].map(norm).filter(Boolean));
     for (const n of names) {
       const entry = seen.get(n) ?? { display: n, voters: [] };
-      entry.voters.push(`${r.voter_name} (${r.user_email})`);
+      entry.voters.push(!r.user_email ? r.voter_name : `${r.voter_name} (${r.user_email})`);
       seen.set(n, entry);
     }
   }
@@ -89,13 +91,14 @@ export default async function ResultsPage() {
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-3">
         <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-rust">Weekend poll</p>
-        <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Results so far</h1>
+        <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Which weekend works best?</h1>
         <p className="text-[17px] text-body">
-          {rows.length} {rows.length === 1 ? "response" : "responses"}, covering {totalPeople}{" "}
+          {rows.length} {rows.length === 1 ? "response" : "responses"}, representing {totalPeople}{" "}
           {totalPeople === 1 ? "person" : "people"}.
         </p>
       </div>
 
+      {!best && <a href="/vote" className="self-start rounded-full bg-ink px-6 py-3 text-white">Choose your weekends →</a>}
       {leaders.length > 0 && (
         <section aria-label="Leading weekends" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
           {leaders.map((t, i) => (
@@ -114,9 +117,8 @@ export default async function ResultsPage() {
 
       <div className="rounded-[18px] border border-line bg-white p-5 sm:p-8">
         <p className="mb-5 text-sm text-muted">
-          The bar shows how many people can come each weekend, counting everyone each response is for. The darker part
-          is people who chose it as a favorite. Favorites score 3 points per person for a top choice, 2 for second and
-          1 for third, and break ties.
+          Attendance comes first. Each bar counts everyone who can come, with favorites in dark green.
+          Favorites break ties with 3 points per person for first place, 2 for second and 1 for third.
         </p>
         <ul className="flex flex-col gap-4">
           {tallies.map((t) => {
@@ -135,9 +137,9 @@ export default async function ResultsPage() {
                       ` · ${t.ranks.map((n, i) => (n ? `${n}× ${ORDINALS[i]}` : "")).filter(Boolean).join(", ")}`}
                   </span>
                 </div>
-                <div className="relative mt-1.5 h-3 overflow-hidden rounded-full bg-peach">
-                  <div className="absolute inset-y-0 left-0 rounded-full bg-[#E3BFA0]" style={{ width: `${(t.people / Math.max(1, totalPeople)) * 100}%` }} />
-                  <div className={`absolute inset-y-0 left-0 rounded-full ${top ? "bg-rust" : "bg-[#B86F3C]"}`} style={{ width: `${(fav / Math.max(1, totalPeople)) * 100}%` }} />
+                <div className="relative mt-1.5 h-3 overflow-hidden rounded-full bg-sage">
+                  <div className="absolute inset-y-0 left-0 rounded-full bg-[#add4bc]" style={{ width: `${(t.people / Math.max(1, totalPeople)) * 100}%` }} />
+                  <div className={`absolute inset-y-0 left-0 rounded-full ${top ? "bg-rust" : "bg-[#47876b]"}`} style={{ width: `${(fav / Math.max(1, totalPeople)) * 100}%` }} />
                 </div>
                 {t.people > 0 && (
                   <p className="mt-1 text-xs text-muted">
@@ -155,6 +157,7 @@ export default async function ResultsPage() {
       {admin && (
         <section className="flex flex-col gap-4">
           <h2 className="font-display text-2xl font-medium">Organizer view</h2>
+          <p>Only share each private edit link with the verified household. Anyone with it can read and change their response.</p>
           <div className="rounded-2xl border border-red-900/20 bg-red-50 p-5">
             <h3 className="font-semibold">Names on more than one response ({dupes.length})</h3>
             {dupes.length === 0 ? (
@@ -182,13 +185,14 @@ export default async function ResultsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.user_email} className="border-t border-line align-top">
+                {rows.map((r, index) => (
+                  <tr key={r.user_id} className="border-t border-line align-top">
                     <td className="p-3">
                       {r.voter_name}
                       <div className="text-xs text-muted">{r.user_email}</div>
                       {r.voter_phone && <div className="text-xs text-muted">{r.voter_phone}</div>}
                       <div className="text-xs text-muted">{r.updated_at}</div>
+                      <EditLink token={links[index]} />
                     </td>
                     <td className="p-3">
                       {r.branch === FRIEND_BRANCH ? "Friend" : r.branch}

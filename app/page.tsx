@@ -1,23 +1,22 @@
+import { signOut } from "./auth/actions";
 import Link from "next/link";
-import { auth } from "@/lib/auth/server";
+import { session } from "@/lib/auth/server";
 import Hero from "@/components/hero";
 import SignInCard from "@/app/auth/sign-in/sign-in-card";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const { data } = await auth.getSession();
-  const user = data?.user;
+  const user = await session();
 
   return (
     <Hero>
       {user ? (
-        <div className="flex flex-col gap-5">
+        <div className="grid gap-3 rounded-3xl bg-paper p-5 shadow-lg">
           <div>
             <h2 className="mb-2 font-display text-[28px] font-medium">Welcome back</h2>
             <p className="leading-normal text-muted">
-              You&apos;re signed in as <strong className="text-ink">{user.email}</strong>. You can change your
-              answers any time.
+              {user.admin ? "Organizer access" : "You can update your household’s response anytime."}
             </p>
           </div>
           <Link
@@ -26,9 +25,11 @@ export default async function Home() {
           >
             Go to my response
           </Link>
-          <Link href="/tree" className="self-start font-semibold text-rust hover:text-rust-dark">
-            See the family tree
+          <Link href="/tree" className="font-semibold text-rust hover:text-rust-dark">
+            Family tree
           </Link>
+          <Link href="/results" className="font-semibold text-rust">Weekend results</Link>
+          <form action={signOut}><button className="underline">Sign out</button></form>
         </div>
       ) : (
         <SignInCard />

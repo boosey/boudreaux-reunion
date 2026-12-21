@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useRef, useState } from "react";
+import EditLink from "@/components/edit-link";
 import Link from "next/link";
 import { saveBallot } from "./actions";
 import WeekendCalendar from "./weekend-calendar";
@@ -18,6 +19,7 @@ import { FamilyRecords, type TreeRecord } from "@/lib/records";
 import { buildChart, type ChartRecord } from "@/lib/chart";
 
 export type Ballot = {
+  user_email: string;
   voter_name: string;
   voter_phone: string | null;
   branch: string;
@@ -60,13 +62,13 @@ const ArrowRight = () => (
 
 export default function BallotForm({
   ballot,
-  email,
-  defaultName,
+  household,
+  token,
   records,
 }: {
   ballot: Ballot | null;
-  email: string;
-  defaultName: string;
+  household: string;
+  token?: string;
   records: ChartRecord[];
 }) {
   const [state, action, pending] = useActionState(saveBallot, null);
@@ -84,7 +86,7 @@ export default function BallotForm({
   // Answering without picking anyone from the tree: no tree yet, or "I'm not on the tree yet".
   const [manual, setManual] = useState(!hasTree || (!!ballot && !ballot.tree_person_id));
   const [query, setQuery] = useState("");
-  const [name, setName] = useState(ballot?.voter_name ?? defaultName);
+  const [name, setName] = useState(ballot?.voter_name ?? "");
   const [branch, setBranch] = useState(ballot?.branch ?? "");
   const [connection, setConnection] = useState(ballot?.connection ?? "");
   const [rows, setRows] = useState<Row[]>(() => initialMembers(ballot).map((m, i) => ({ ...m, key: i })));
@@ -216,11 +218,27 @@ export default function BallotForm({
     </label>
   );
 
+  if (state?.token) {
+    return (
+      <section role="status" className="mx-auto grid max-w-lg gap-5 rounded-3xl bg-white p-8 shadow-sm">
+        <h1 className="font-display text-4xl">Your response is saved!</h1>
+        <p>Keep your link somewhere private. Anyone with it can read and edit your response for one year.</p>
+        <EditLink token={state.token} />
+        <Link href="/results" className="rounded-full bg-ink px-5 py-3 text-center text-white">See weekend results</Link>
+        <Link href="/tree" className="text-center text-rust underline">Explore the family tree</Link>
+        <a href="/vote" className="text-center underline">Edit this response</a>
+      </section>
+    );
+  }
+
   return (
     <form
       action={action}
       onSubmit={(e) => {
-        if (available.length === 0) {
+        if (step === "family") {
+          e.preventDefault();
+          go("weekends");
+        } else if (available.length === 0) {
           e.preventDefault();
           setWarn("none");
         } else if (preferred.length === 0) {
@@ -229,10 +247,12 @@ export default function BallotForm({
         }
       }}
     >
-      <div ref={topRef} className="mb-8 flex scroll-mt-6 flex-wrap items-center justify-between gap-3">
+      <div ref={topRef} className="mb-8 flex scroll-mt-6 flex-wrap-reverse items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
         <p className="text-[15px] text-muted">
-          Signed in as <strong className="text-ink">{email}</strong>
+          {ballot ? "Your saved response" : "One response per household"}
         </p>
+        <input type="hidden" name="household" value={household} />
+        {token && <EditLink token={token} />}
         <nav aria-label="Steps" className="flex flex-wrap gap-1.5">
           <button type="button" onClick={() => go("family")} aria-current={step === "family" ? "step" : undefined} className={pill(step === "family")}>
             1 · Your family
@@ -257,7 +277,7 @@ export default function BallotForm({
         <div ref={familyRef} className="flex min-w-0 flex-[999_1_560px] flex-col gap-7">
           <div className="flex flex-col gap-3">
             <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-rust">Step 1 of 2</p>
-            <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Who are you responding for?</h1>
+            <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Who’s in your group?</h1>
           </div>
 
           <div className="flex gap-4 rounded-[14px] border border-sage-line bg-sage px-[22px] py-5">
@@ -333,10 +353,10 @@ export default function BallotForm({
                   <span className="text-sm font-semibold">Your name <span className="text-rust">(required)</span></span>
                   <input name="voter_name" required maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="field" />
                 </label>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-semibold">Email</span>
-                  <span className="flex h-[46px] items-center truncate text-[15px] text-muted">{email}</span>
-                </div>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-sm font-semibold">Email (optional)</span>
+                  <input className="field" type="email" name="email" autoComplete="email" maxLength={200} defaultValue={ballot?.user_email ?? ""} />
+                </label>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-semibold">Phone</span>
                   <input name="voter_phone" type="tel" maxLength={40} autoComplete="tel" defaultValue={ballot?.voter_phone ?? ""} className="field" />
@@ -505,8 +525,8 @@ export default function BallotForm({
             <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-rust">Step 2 of 2</p>
             <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Which weekends can you make?</h1>
             <p className="max-w-[600px] text-[17px] leading-relaxed text-body">
-              Every weekend runs Friday through Sunday. First, tap <strong>every</strong> weekend on the calendar that
-              would work for you. Then choose your three favorites from those, in order.
+              Every weekend runs Friday through Sunday. First, tap <strong>every</strong> weekend below that
+              would work for you. Then choose up to three favorites from those, in order.
             </p>
           </div>
           <p className="flex items-center gap-2 text-sm text-muted">
@@ -522,22 +542,17 @@ export default function BallotForm({
           </h2>
           {warn === "none" && (
             <p role="status" className="rounded-xl border border-focus bg-[#FDF1E3] px-4 py-3.5 text-[15px]">
-              Please tap at least one weekend you could come on the calendar.
+              Select at least one weekend you can attend.
             </p>
           )}
           <WeekendCalendar available={available} top={preferred} onToggle={toggleAvailable} />
-          <div className="flex flex-wrap gap-6 text-sm text-body">
-            <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-peach-line bg-peach" />Not marked</span>
-            <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md bg-rust" />You can come</span>
-            <span className="flex items-center gap-2"><span aria-hidden="true" className="flex h-5 min-w-[30px] items-center justify-center rounded-full bg-ink px-1.5 text-[11px] font-semibold text-white">1st</span>One of your favorites</span>
-            <span className="flex items-center gap-2"><span aria-hidden="true" className="size-[7px] rounded-full bg-moss" />Holiday weekend: Easter (Mar 26), Mother&apos;s Day (May 7), Memorial Day (May 28)</span>
-          </div>
+
         </div>
 
         <div className="flex flex-col gap-4 border-t border-line pt-8">
           <h2 className="flex items-center gap-3 font-display text-2xl font-medium">
             <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-ink font-sans text-sm font-semibold text-white">B</span>
-            Choose your top three
+            Rank up to three favorites
           </h2>
           <p className="max-w-[600px] text-[15px] leading-relaxed text-body">
             {available.length === 0
@@ -648,12 +663,6 @@ export default function BallotForm({
             {state?.error && (
               <p role="alert" className="basis-full rounded-lg border border-red-800/20 bg-red-50 px-3 py-2 text-[15px] text-red-800">
                 {state.error}
-              </p>
-            )}
-            {state?.saved && !pending && (
-              <p role="status" className="basis-full font-semibold text-moss-dark">
-                Saved. Thank you! You can come back and change anything.{" "}
-                <Link href="/tree" className="text-rust underline hover:text-rust-dark">See the whole family tree</Link>
               </p>
             )}
           </div>

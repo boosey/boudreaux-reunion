@@ -162,7 +162,7 @@ export function FamilyChart({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
-        className="cursor-grab overflow-auto rounded-[14px] border border-line bg-[#FFFBF5] p-1 select-none active:cursor-grabbing"
+        className="cursor-grab overflow-auto rounded-[14px] border border-line tree-canvas p-1 select-none active:cursor-grabbing"
         style={{ maxHeight: height ?? "75vh" }}
       >
         <div ref={inner} className="ft mx-auto w-max px-4 py-5" style={{ zoom }}>
