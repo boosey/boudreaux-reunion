@@ -1,38 +1,38 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth/server";
+import Hero from "@/components/hero";
+import SignInCard from "@/app/auth/sign-in/sign-in-card";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const { data } = await auth.getSession();
-  const signedIn = !!data?.user;
+  const user = data?.user;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-amber-950">
-        The Boudreaux family is getting together in spring 2027
-      </h1>
-      <p>
-        We&apos;re planning a reunion for all the descendants of Alex and Iola
-        Boudreaux and the families of Irving, Jerry, Calvin and Clara Mae. First
-        we need to pick a weekend. Each weekend runs Friday through Sunday, and
-        you can check every one that works for you and your family.
-      </p>
-      <div className="rounded-lg border border-amber-900/15 bg-white p-5">
-        <h2 className="mb-2 text-xl font-semibold">How to vote</h2>
-        <ol className="list-decimal space-y-1 pl-5">
-          <li>Enter your email address. We&apos;ll email you a 6-digit code, so there&apos;s no password.</li>
-          <li>Type the code from the email into the sign-in page.</li>
-          <li>Say how many people you&apos;re voting for and, if you can, their names.</li>
-          <li>Check every weekend that works, then save. You can come back and change it.</li>
-        </ol>
-      </div>
-      <Link
-        href={signedIn ? "/vote" : "/auth/sign-in"}
-        className="inline-block rounded-md bg-amber-800 px-5 py-3 font-semibold text-white hover:bg-amber-700"
-      >
-        {signedIn ? "Go to my vote" : "Sign in to vote"}
-      </Link>
-    </div>
+    <Hero>
+      {user ? (
+        <div className="flex flex-col gap-5">
+          <div>
+            <h2 className="mb-2 font-display text-[28px] font-medium">Welcome back</h2>
+            <p className="leading-normal text-muted">
+              You&apos;re signed in as <strong className="text-ink">{user.email}</strong>. You can change your
+              answers any time.
+            </p>
+          </div>
+          <Link
+            href="/vote"
+            className="flex h-[50px] items-center justify-center rounded-[10px] bg-rust font-semibold text-white hover:bg-rust-dark"
+          >
+            Go to my response
+          </Link>
+          <Link href="/tree" className="self-start font-semibold text-rust hover:text-rust-dark">
+            See the family tree
+          </Link>
+        </div>
+      ) : (
+        <SignInCard />
+      )}
+    </Hero>
   );
 }
