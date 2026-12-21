@@ -43,7 +43,8 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
   const voterPhone = clean(form.get("voter_phone"), 40) || null;
   const branch = String(form.get("branch") ?? "");
   const connectionRaw = String(form.get("connection") ?? "");
-  const weekends = [...new Set(form.getAll("weekends").map(String))].filter((w) => WEEKEND_SET.has(w));
+  const weekends = [...new Set(form.getAll("weekends").map(String))].filter((w) => WEEKEND_SET.has(w)).sort();
+  let preferred = [...new Set(form.getAll("preferred").map(String))].filter((w) => weekends.includes(w));
   const comment = clean(form.get("comment"), 1000) || null;
   const members = parseMembers(String(form.get("members") ?? ""));
   const personRaw = Number(form.get("tree_person_id") || 0);
@@ -54,8 +55,10 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
   const connection = isFamilyBranch(branch) ? connectionRaw : null;
   if (connection !== null && !isConnection(connection))
     return { error: `Please say how you're related to ${branch}.` };
-  if (weekends.length === 0) return { error: "Please go back and pick at least one weekend." };
-  if (weekends.length > MAX_PICKS) return { error: `Please pick no more than ${MAX_PICKS} weekends.` };
+  if (weekends.length === 0) return { error: "Please mark at least one weekend you could come." };
+  if (preferred.length === 0 && weekends.length === 1) preferred = weekends;
+  if (preferred.length === 0) return { error: "Please choose at least your top choice from the weekends you can make." };
+  if (preferred.length > MAX_PICKS) return { error: `Please choose no more than ${MAX_PICKS} favorites.` };
   if (!members) return { error: "Something went wrong reading your family list. Please try again." };
   if (members.some((m) => !m.name)) return { error: "Every person you add needs a name. Remove any empty ones." };
   if (members.length > MAX_MEMBERS) return { error: `You can respond for up to ${MAX_MEMBERS} other people.` };
@@ -72,13 +75,13 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
 
   const partySize = 1 + members.length;
   const partyNames = members.map((m) => m.name);
-  const favorite = weekends[0];
+  const favorite = preferred[0];
 
   await sql`
     INSERT INTO ballots (user_id, user_email, voter_name, voter_phone, branch, connection, members,
-                         party_size, party_names, weekends, favorite, comment, tree_person_id)
+                         party_size, party_names, weekends, preferred, favorite, comment, tree_person_id)
     VALUES (${user.id}, ${user.email}, ${voterName}, ${voterPhone}, ${branch}, ${connection},
-            ${JSON.stringify(members)}::jsonb, ${partySize}, ${partyNames}, ${weekends}::date[], ${favorite}, ${comment}, ${treePersonId})
+            ${JSON.stringify(members)}::jsonb, ${partySize}, ${partyNames}, ${weekends}::date[], ${preferred}::date[], ${favorite}, ${comment}, ${treePersonId})
     ON CONFLICT (user_id) DO UPDATE SET
       voter_name = EXCLUDED.voter_name,
       voter_phone = EXCLUDED.voter_phone,
@@ -88,6 +91,7 @@ export async function saveBallot(_prev: SaveState, form: FormData): Promise<Save
       party_size = EXCLUDED.party_size,
       party_names = EXCLUDED.party_names,
       weekends = EXCLUDED.weekends,
+      preferred = EXCLUDED.preferred,
       favorite = EXCLUDED.favorite,
       comment = EXCLUDED.comment,
       tree_person_id = EXCLUDED.tree_person_id,

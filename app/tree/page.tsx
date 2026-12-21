@@ -2,15 +2,22 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
-import { FullTree } from "@/components/family-tree";
-import { buildTree, placeResponse, type Member, type PlacedPerson } from "@/lib/family";
-import { FamilyRecords } from "@/lib/records";
+import { FamilyChart } from "@/components/family-chart";
+import { buildChart } from "@/lib/chart";
+import type { Member } from "@/lib/family";
 import { loadRecords } from "@/lib/tree-db";
 import { isAdmin } from "@/lib/weekends";
 
 export const dynamic = "force-dynamic";
 
-type Row = { user_id: string; voter_name: string; branch: string; connection: string | null; members: Member[] };
+type Row = {
+  user_id: string;
+  voter_name: string;
+  branch: string;
+  connection: string | null;
+  members: Member[];
+  tree_person_id: number | null;
+};
 
 export default async function TreePage() {
   const { data } = await auth.getSession();
@@ -18,29 +25,22 @@ export default async function TreePage() {
   if (!user) redirect("/auth/sign-in");
 
   const rows = (await sql`
-    SELECT user_id, voter_name, branch, connection, members FROM ballots ORDER BY created_at
+    SELECT user_id, voter_name, branch, connection, members, tree_person_id FROM ballots ORDER BY created_at
   `) as Row[];
   // The viewer's own response goes first so their entries win when names repeat.
   rows.sort((a, b) => Number(b.user_id === user.id) - Number(a.user_id === user.id));
 
-  const placed: PlacedPerson[] = [];
-  let unplaced = 0;
-  let friends = 0;
-  for (const r of rows) {
-    const mine = r.user_id === user.id;
-    const res = placeResponse(
-      { voterName: r.voter_name, branch: r.branch, connection: r.connection, members: r.members ?? [], mine },
-      mine ? "You" : undefined,
-    );
-    if (res.friend) friends += 1 + (r.members?.length ?? 0);
-    placed.push(...res.placed);
-    unplaced += res.unplaced.length;
-  }
-  // Responses come first, so what people said about themselves wins over the records.
-  const records = new FamilyRecords(await loadRecords());
-  const fromRecords = records.placed();
-  const tree = buildTree([...placed, ...fromRecords]);
-  const onTree = tree.reduce((n, b) => n + b.generations.reduce((m, g) => m + g.people.length, 0), 0);
+  const chart = buildChart(
+    await loadRecords(),
+    rows.map((r) => ({
+      voterName: r.voter_name,
+      branch: r.branch,
+      connection: r.connection,
+      members: r.members ?? [],
+      treePersonId: r.tree_person_id,
+      mine: r.user_id === user.id,
+    })),
+  );
   const answered = rows.some((r) => r.user_id === user.id);
 
   return (
@@ -63,7 +63,7 @@ export default async function TreePage() {
         <dl className="flex gap-8">
           <div>
             <dt className="text-sm text-muted">On the tree</dt>
-            <dd className="font-display text-[32px] font-medium">{onTree}</dd>
+            <dd className="font-display text-[32px] font-medium">{chart.count}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted">Responses</dt>
@@ -72,32 +72,32 @@ export default async function TreePage() {
         </dl>
       </section>
 
-      {fromRecords.length > 0 && (
-        <div className="-mb-6 flex flex-wrap gap-6 text-sm text-body">
-          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border-[1.5px] border-dashed border-[#8A7B67] bg-white" />From the family records</span>
-          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-line bg-white" />Added in a response</span>
-          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-peach-line bg-white" />In your response</span>
+      <div className="flex flex-col gap-4 rounded-[18px] border border-line bg-white p-4 sm:p-6">
+        <FamilyChart chart={chart} />
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-body">
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md bg-ink" />You</span>
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border-2 border-rust bg-white" />In your response</span>
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="size-4 rounded-full bg-moss" />Included in a response</span>
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-line bg-[#F6F1EA]" />Passed away</span>
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-0.5 w-7 bg-[#B9A68D]" />Married, with children below</span>
         </div>
-      )}
-
-      <div className="rounded-[18px] border border-line bg-white p-5 sm:p-8">
-        <FullTree branches={tree} />
       </div>
 
-      {(unplaced > 0 || friends > 0) && (
-        <p className="text-[15px] text-muted">
-          {unplaced > 0 && (
-            <>
-              {unplaced} {unplaced === 1 ? "person isn't" : "people aren't"} on the tree yet because their relationship
-              wasn&apos;t given or they married into the family.{" "}
-            </>
+      {(chart.loose.length > 0 || chart.friends > 0) && (
+        <div className="flex flex-col gap-2 text-[15px] text-muted">
+          {chart.loose.length > 0 && (
+            <p>
+              Not on the chart yet, because we can&apos;t tell who their parents are:{" "}
+              {chart.loose.map((p) => `${p.name}${p.branch ? ` (${p.branch}'s branch)` : ""}`).join(", ")}. Choosing
+              yourself on the tree in your response, or adding a parent, puts them in place.
+            </p>
           )}
-          {friends > 0 && (
-            <>
-              {friends} {friends === 1 ? "friend" : "friends"} of the family {friends === 1 ? "is" : "are"} coming too.
-            </>
+          {chart.friends > 0 && (
+            <p>
+              {chart.friends} {chart.friends === 1 ? "friend" : "friends"} of the family {chart.friends === 1 ? "is" : "are"} coming too.
+            </p>
           )}
-        </p>
+        </div>
       )}
     </div>
   );

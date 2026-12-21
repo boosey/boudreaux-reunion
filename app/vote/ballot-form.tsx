@@ -4,19 +4,18 @@ import { useActionState, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { saveBallot } from "./actions";
 import WeekendCalendar from "./weekend-calendar";
-import { TreePreview } from "@/components/family-tree";
+import { FamilyChart } from "@/components/family-chart";
 import BrandMark from "@/components/brand-mark";
-import { BRANCHES, FRIEND_BRANCH, MAX_PICKS, weekendFor } from "@/lib/weekends";
+import { BRANCHES, FRIEND_BRANCH, MAX_PICKS, WEEKENDS, weekendFor } from "@/lib/weekends";
 import {
   CONNECTIONS,
   RELATION_NAMES,
-  buildTree,
   isFamilyBranch,
-  placeResponse,
   type Member,
   type Relation,
 } from "@/lib/family";
 import { FamilyRecords, type TreeRecord } from "@/lib/records";
+import { buildChart, type ChartRecord } from "@/lib/chart";
 
 export type Ballot = {
   voter_name: string;
@@ -26,6 +25,7 @@ export type Ballot = {
   members: Member[];
   party_names: string[];
   weekends: string[];
+  preferred: string[] | null;
   favorite: string | null;
   comment: string | null;
   tree_person_id: number | null;
@@ -37,10 +37,14 @@ type Step = "family" | "weekends";
 const TITLES = ["Top choice", "Second choice", "Third choice"];
 const BRANCH_LABEL = (b: string) => (b === FRIEND_BRANCH ? "Friend of the family" : b);
 
+const byDate = (list: string[]) => WEEKENDS.map((w) => w.friday).filter((f) => list.includes(f));
+
 function initialPicks(b: Ballot | null) {
-  if (!b) return { picks: [] as string[], trimmed: false };
+  if (!b) return { available: [] as string[], top: [] as string[] };
+  if (b.preferred) return { available: byDate(b.weekends), top: b.preferred.filter((f) => b.weekends.includes(f)).slice(0, MAX_PICKS) };
+  // Answers from before availability: the weekends were the ranked picks.
   const ordered = b.favorite && b.weekends.includes(b.favorite) ? [b.favorite, ...b.weekends.filter((w) => w !== b.favorite)] : b.weekends;
-  return { picks: ordered.slice(0, MAX_PICKS), trimmed: ordered.length > MAX_PICKS };
+  return { available: byDate(b.weekends), top: ordered.slice(0, MAX_PICKS) };
 }
 
 function initialMembers(b: Ballot | null): Member[] {
@@ -63,7 +67,7 @@ export default function BallotForm({
   ballot: Ballot | null;
   email: string;
   defaultName: string;
-  records: TreeRecord[];
+  records: ChartRecord[];
 }) {
   const [state, action, pending] = useActionState(saveBallot, null);
   const start = useMemo(() => initialPicks(ballot), [ballot]);
@@ -71,8 +75,9 @@ export default function BallotForm({
   const hasTree = records.length > 0;
 
   const [step, setStep] = useState<Step>("family");
-  const [picks, setPicks] = useState<string[]>(start.picks);
-  const [warn, setWarn] = useState<"" | "full" | "none" | "who">("");
+  const [available, setAvailable] = useState<string[]>(start.available);
+  const [top, setTop] = useState<string[]>(start.top);
+  const [warn, setWarn] = useState<"" | "full" | "none" | "top" | "who">("");
   const [meId, setMeId] = useState<number | null>(
     ballot?.tree_person_id && fam.byId.has(ballot.tree_person_id) ? ballot.tree_person_id : null,
   );
@@ -93,21 +98,32 @@ export default function BallotForm({
   const relativeIds = new Set(relatives.map((r) => r.person.id));
   const results = query.trim().length >= 2 ? fam.search(query) : [];
 
-  function toggle(friday: string) {
-    if (picks.includes(friday)) {
-      setPicks(picks.filter((p) => p !== friday));
+  // Only one weekend works: it's the top choice without asking.
+  const preferred = top.length === 0 && available.length === 1 ? available : top;
+
+  function toggleAvailable(friday: string) {
+    if (available.includes(friday)) {
+      setAvailable(available.filter((p) => p !== friday));
+      setTop(top.filter((p) => p !== friday));
+    } else setAvailable(byDate([...available, friday]));
+    setWarn("");
+  }
+
+  function toggleTop(friday: string) {
+    if (top.includes(friday)) {
+      setTop(top.filter((p) => p !== friday));
       setWarn("");
-    } else if (picks.length >= MAX_PICKS) setWarn("full");
+    } else if (top.length >= MAX_PICKS) setWarn("full");
     else {
-      setPicks([...picks, friday]);
+      setTop([...top, friday]);
       setWarn("");
     }
   }
 
   function moveUp(i: number) {
-    const p = [...picks];
+    const p = [...top];
     [p[i - 1], p[i]] = [p[i], p[i - 1]];
-    setPicks(p);
+    setTop(p);
   }
 
   function scrollTop() {
@@ -168,8 +184,9 @@ export default function BallotForm({
   const treeRows = rows.filter((r) => r.personId !== undefined && relativeIds.has(r.personId));
   const otherRows = rows.filter((r) => !treeRows.includes(r));
   const inFamily = isFamilyBranch(branch);
-  const preview = placeResponse({ voterName: name, branch, connection: inFamily ? connection : null, members, mine: true }, "You");
-  const tree = buildTree([...preview.placed, ...fam.placed()]);
+  const chart = buildChart(records, [
+    { voterName: name, branch, connection: inFamily ? connection : null, members, treePersonId: meId, mine: true },
+  ]);
 
   const pill = (on: boolean) =>
     `flex min-h-10 items-center rounded-full px-4 text-sm ${on ? "bg-ink font-semibold text-white" : "border border-line text-muted hover:bg-blush"}`;
@@ -203,9 +220,12 @@ export default function BallotForm({
     <form
       action={action}
       onSubmit={(e) => {
-        if (picks.length === 0) {
+        if (available.length === 0) {
           e.preventDefault();
           setWarn("none");
+        } else if (preferred.length === 0) {
+          e.preventDefault();
+          setWarn("top");
         }
       }}
     >
@@ -223,8 +243,11 @@ export default function BallotForm({
         </nav>
       </div>
 
-      {picks.map((p) => (
+      {available.map((p) => (
         <input key={p} type="hidden" name="weekends" value={p} />
+      ))}
+      {preferred.map((p) => (
+        <input key={p} type="hidden" name="preferred" value={p} />
       ))}
       <input type="hidden" name="members" value={JSON.stringify(members)} />
       <input type="hidden" name="tree_person_id" value={meId ?? ""} />
@@ -438,29 +461,35 @@ export default function BallotForm({
               <Link href="/tree" className="font-semibold">family tree page</Link>.
             </p>
           </div>
-          {hasTree && (
-            <div className="flex flex-wrap gap-4 text-[13px] text-body">
-              <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 rounded-md border-[1.5px] border-dashed border-[#8A7B67] bg-white" />From the records</span>
-              <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 rounded-md border border-peach-line bg-white" />You&apos;re answering for them</span>
-            </div>
+          {inFamily ? (
+            <>
+              <FamilyChart chart={chart} focus={branch} height="460px" minZoom={0.75} />
+              <div className="flex flex-wrap gap-4 text-[13px] text-body">
+                <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 rounded-md bg-ink" />You</span>
+                <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-6 rounded-md border-2 border-rust bg-white" />You&apos;re answering for them</span>
+              </div>
+            </>
+          ) : (
+            branch !== FRIEND_BRANCH && (
+              <p className="rounded-xl bg-[#F6F1EA] p-3.5 text-sm leading-normal text-body">
+                Find yourself on the tree, or choose your branch, and your part of the family shows up here.
+              </p>
+            )
           )}
-          <TreePreview branches={tree} focus={branch} />
           {branch === FRIEND_BRANCH && (
             <p className="rounded-xl bg-[#F6F1EA] p-3.5 text-sm leading-normal text-body">
               Friends of the family aren&apos;t placed on the tree, but we&apos;re so glad you&apos;re coming.
             </p>
           )}
-          {inFamily && connection === "married-in" && (
-            <p className="rounded-xl bg-[#F6F1EA] p-3.5 text-sm leading-normal text-body">
-              Thanks! We&apos;ll place you next to your spouse once they&apos;re on the tree.
-            </p>
-          )}
-          {!preview.friend && preview.unplaced.length > 0 && (
+          {inFamily && chart.loose.length > 0 && (
             <div className="rounded-[14px] border-[1.5px] border-dashed border-[#D6C7B2] p-3.5">
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted">Not placed yet</h3>
-              <p className="mb-2.5 text-[13px] text-muted">Choose a branch and relationship so we know where they go.</p>
+              <p className="mb-2.5 text-[13px] text-muted">
+                We can&apos;t tell who their parents are yet. Find yourself on the tree, or give each person a
+                relationship to you.
+              </p>
               <ul className="flex flex-wrap gap-2">
-                {preview.unplaced.map((p, i) => (
+                {chart.loose.map((p, i) => (
                   <li key={i} className="rounded-lg bg-[#F6F1EA] px-2.5 py-1.5 text-[13px] font-semibold">{p.name}</li>
                 ))}
               </ul>
@@ -474,80 +503,132 @@ export default function BallotForm({
         <section className="flex flex-wrap items-end justify-between gap-8">
           <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
             <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-rust">Step 2 of 2</p>
-            <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Which weekends work best?</h1>
-            <p className="max-w-[560px] text-[17px] leading-relaxed text-body">
-              Every weekend runs Friday through Sunday. Tap up to three on the calendar. Your first pick is your top
-              choice, and you can reorder them below.
+            <h1 className="font-display text-[36px] leading-[1.1] font-medium sm:text-[44px]">Which weekends can you make?</h1>
+            <p className="max-w-[600px] text-[17px] leading-relaxed text-body">
+              Every weekend runs Friday through Sunday. First, tap <strong>every</strong> weekend on the calendar that
+              would work for you. Then choose your three favorites from those, in order.
             </p>
           </div>
           <p className="flex items-center gap-2 text-sm text-muted">
-            <strong className="font-display text-[28px] font-medium text-ink">{picks.length}</strong> of {MAX_PICKS} chosen
+            <strong className="font-display text-[28px] font-medium text-ink">{available.length}</strong>
+            {available.length === 1 ? "weekend works" : "weekends work"}
           </p>
         </section>
 
-        {start.trimmed && (
-          <p className="rounded-xl border border-focus bg-[#FDF1E3] px-4 py-3.5 text-[15px]">
-            Your earlier answer had more than three weekends. We kept your favorite and the next ones on your list.
-            Please check them and save again.
-          </p>
-        )}
+        <div className="flex flex-col gap-4">
+          <h2 className="flex items-center gap-3 font-display text-2xl font-medium">
+            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-ink font-sans text-sm font-semibold text-white">A</span>
+            Mark every weekend you could come
+          </h2>
+          {warn === "none" && (
+            <p role="status" className="rounded-xl border border-focus bg-[#FDF1E3] px-4 py-3.5 text-[15px]">
+              Please tap at least one weekend you could come on the calendar.
+            </p>
+          )}
+          <WeekendCalendar available={available} top={preferred} onToggle={toggleAvailable} />
+          <div className="flex flex-wrap gap-6 text-sm text-body">
+            <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-peach-line bg-peach" />Not marked</span>
+            <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md bg-rust" />You can come</span>
+            <span className="flex items-center gap-2"><span aria-hidden="true" className="flex h-5 min-w-[30px] items-center justify-center rounded-full bg-ink px-1.5 text-[11px] font-semibold text-white">1st</span>One of your favorites</span>
+            <span className="flex items-center gap-2"><span aria-hidden="true" className="size-[7px] rounded-full bg-moss" />Holiday weekend: Easter (Mar 26), Mother&apos;s Day (May 7), Memorial Day (May 28)</span>
+          </div>
+        </div>
 
-        <section aria-label="Your choices" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
-          {TITLES.map((title, i) => {
-            const fri = picks[i];
-            const w = fri ? weekendFor(fri) : undefined;
-            return (
-              <div
-                key={title}
-                className={`flex min-h-[92px] items-center gap-3.5 rounded-[14px] px-[18px] py-4 ${w ? "border border-peach-line bg-white" : "border-[1.5px] border-dashed border-[#D6C7B2]"}`}
-              >
-                <div className={`flex size-11 flex-none items-center justify-center rounded-full font-display font-semibold ${w ? "bg-rust text-white" : "bg-[#F1E8DC] text-muted"}`}>
-                  {i + 1}
-                </div>
-                {w ? (
-                  <>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold uppercase tracking-[0.08em] text-rust">{title}</div>
-                      <div className="mt-0.5 text-[17px] font-semibold">{w.label}</div>
-                      <div className="mt-0.5 text-[13px] text-muted">{w.note ?? "Friday through Sunday"}</div>
-                    </div>
-                    <div className="flex gap-1">
-                      {i > 0 && (
-                        <button type="button" onClick={() => moveUp(i)} aria-label={`Make ${w.label} your ${TITLES[i - 1].toLowerCase()}`} className="flex size-11 items-center justify-center rounded-[10px] border border-line bg-white hover:bg-blush">
-                          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
-                        </button>
-                      )}
-                      <button type="button" onClick={() => toggle(fri)} aria-label={`Remove ${w.label}`} className="flex size-11 items-center justify-center rounded-[10px] border border-line bg-white hover:bg-blush">
-                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-[15px] leading-snug text-muted">
-                    {title}
-                    <br />
-                    <span className="text-[13px]">Tap a weekend on the calendar</span>
+        <div className="flex flex-col gap-4 border-t border-line pt-8">
+          <h2 className="flex items-center gap-3 font-display text-2xl font-medium">
+            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-ink font-sans text-sm font-semibold text-white">B</span>
+            Choose your top three
+          </h2>
+          <p className="max-w-[600px] text-[15px] leading-relaxed text-body">
+            {available.length === 0
+              ? "Once you've marked the weekends you can make, they'll show up here to choose from."
+              : available.length === 1
+                ? "You marked one weekend, so it's your top choice."
+                : "Tap the weekends you'd like most, best first. You can reorder them."}
+          </p>
+
+          <section aria-label="Your favorites" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
+            {TITLES.map((title, i) => {
+              const fri = preferred[i];
+              const w = fri ? weekendFor(fri) : undefined;
+              return (
+                <div
+                  key={title}
+                  className={`flex min-h-[92px] items-center gap-3.5 rounded-[14px] px-[18px] py-4 ${w ? "border border-peach-line bg-white" : "border-[1.5px] border-dashed border-[#D6C7B2]"}`}
+                >
+                  <div className={`flex size-11 flex-none items-center justify-center rounded-full font-display font-semibold ${w ? "bg-rust text-white" : "bg-[#F1E8DC] text-muted"}`}>
+                    {i + 1}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </section>
+                  {w ? (
+                    <>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold uppercase tracking-[0.08em] text-rust">{title}</div>
+                        <div className="mt-0.5 text-[17px] font-semibold">{w.label}</div>
+                        <div className="mt-0.5 text-[13px] text-muted">{w.note ?? "Friday through Sunday"}</div>
+                      </div>
+                      {top.length > 0 && (
+                        <div className="flex gap-1">
+                          {i > 0 && (
+                            <button type="button" onClick={() => moveUp(i)} aria-label={`Make ${w.label} your ${TITLES[i - 1].toLowerCase()}`} className="flex size-11 items-center justify-center rounded-[10px] border border-line bg-white hover:bg-blush">
+                              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
+                            </button>
+                          )}
+                          <button type="button" onClick={() => toggleTop(fri)} aria-label={`Take ${w.label} out of your favorites`} className="flex size-11 items-center justify-center rounded-[10px] border border-line bg-white hover:bg-blush">
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-[15px] leading-snug text-muted">
+                      {title}
+                      <br />
+                      <span className="text-[13px]">{available.length > 1 ? "Pick one of your weekends below" : "Optional"}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </section>
 
-        {(warn === "full" || warn === "none") && (
-          <p role="status" className="rounded-xl border border-focus bg-[#FDF1E3] px-4 py-3.5 text-[15px]">
-            {warn === "full"
-              ? "You've already chosen three. Remove one above to pick a different weekend."
-              : "Please pick at least one weekend on the calendar."}
-          </p>
-        )}
+          {available.length > 1 && (
+            <div className="flex flex-col gap-2.5">
+              <h3 className="text-[15px] font-semibold">Weekends you can make</h3>
+              <ul className="flex flex-wrap gap-2">
+                {available.map((f) => {
+                  const w = weekendFor(f)!;
+                  const rank = top.indexOf(f);
+                  return (
+                    <li key={f}>
+                      <button
+                        type="button"
+                        onClick={() => toggleTop(f)}
+                        aria-pressed={rank >= 0}
+                        className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-[15px] font-semibold ${
+                          rank >= 0 ? "border-rust bg-rust text-white" : "border-peach-line bg-white text-ink hover:bg-blush"
+                        }`}
+                      >
+                        {rank >= 0 ? (
+                          <span className="flex h-5 min-w-[30px] items-center justify-center rounded-full bg-white px-1.5 text-[11px] text-rust">{["1st", "2nd", "3rd"][rank]}</span>
+                        ) : (
+                          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                        )}
+                        {w.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
-        <WeekendCalendar picks={picks} onToggle={toggle} />
-
-        <div className="-mt-4 flex flex-wrap gap-6 text-sm text-body">
-          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md border border-peach-line bg-peach" />Open weekend</span>
-          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-7 rounded-md bg-rust" />Your pick</span>
-          <span className="flex items-center gap-2"><span aria-hidden="true" className="size-[7px] rounded-full bg-moss" />Holiday weekend: Easter (Mar 26), Mother&apos;s Day (May 7), Memorial Day (May 28)</span>
+          {(warn === "full" || warn === "top") && (
+            <p role="status" className="rounded-xl border border-focus bg-[#FDF1E3] px-4 py-3.5 text-[15px]">
+              {warn === "full"
+                ? "You've already chosen three favorites. Take one out above to choose a different weekend."
+                : "Please choose at least your top choice from the weekends you can make."}
+            </p>
+          )}
         </div>
 
         <section className="flex flex-col gap-6 border-t border-line pt-8">

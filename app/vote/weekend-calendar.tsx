@@ -51,7 +51,15 @@ function splitCaption(friday: string, month: number) {
     : `${w.label} starts in ${MONTH_NAMES[friMonth]}.`;
 }
 
-export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; onToggle: (friday: string) => void }) {
+export default function WeekendCalendar({
+  available,
+  top,
+  onToggle,
+}: {
+  available: string[];
+  top: string[];
+  onToggle: (friday: string) => void;
+}) {
   return (
     <div className="grid gap-10 rounded-[18px] border border-line bg-white p-5 sm:p-8 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
       {MONTHS.map((m) => (
@@ -68,8 +76,8 @@ export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; 
             const firstIn = weekend.findIndex((d) => d !== null);
             const count = weekend.filter((d) => d !== null).length;
             const info = WEEKEND_SET.has(r.friday) && count > 0 ? weekendFor(r.friday) : undefined;
-            const rank = picks.indexOf(r.friday);
-            const on = rank >= 0;
+            const rank = top.indexOf(r.friday);
+            const on = available.includes(r.friday);
             const split = count < 3;
             // Friday is in this month: the weekend carries on past the right edge.
             const startsHere = firstIn === 0;
@@ -91,7 +99,7 @@ export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; 
                     type="button"
                     onClick={() => onToggle(r.friday)}
                     aria-pressed={on}
-                    aria-label={`${info.label}${info.note ? `, ${info.note}` : ""}${on ? `, your ${ORDINALS[rank]} choice` : ""}`}
+                    aria-label={`${info.label}${info.note ? `, ${info.note}` : ""}${rank >= 0 ? `, your ${ORDINALS[rank]} choice` : ""}`}
                     style={{ gridColumn: `${5 + firstIn} / span ${count}`, gridRow: 1 }}
                     className={`relative grid h-[46px] cursor-pointer items-center border transition-shadow hover:shadow-[0_0_0_2px_#9A4A16] motion-reduce:transition-none ${
                       on ? "border-rust bg-rust text-white" : "border-peach-line bg-peach text-ink"
@@ -112,7 +120,7 @@ export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; 
                           </span>
                         ))}
                     </span>
-                    {on && startsHere && (
+                    {rank >= 0 && startsHere && (
                       <span className="absolute -top-2.5 -right-1.5 flex h-5 min-w-[30px] items-center justify-center rounded-full bg-ink px-1.5 text-[11px] font-semibold text-white">
                         {ORDINALS[rank]}
                       </span>
@@ -128,7 +136,7 @@ export default function WeekendCalendar({ picks, onToggle }: { picks: string[]; 
           {m.splits.map((f) => (
             <p key={f} className="text-[13px] leading-snug text-muted">
               <span aria-hidden="true" className="mr-1.5 inline-block h-3 w-4 rounded-sm border-2 border-dashed border-[#8A7B67] align-[-1px]" />
-              {splitCaption(f, m.month)} Tapping either part picks all three days.
+              {splitCaption(f, m.month)} Tapping either part marks all three days.
             </p>
           ))}
         </div>
