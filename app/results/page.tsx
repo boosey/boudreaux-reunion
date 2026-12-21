@@ -16,6 +16,7 @@ type Row = {
   party_size: number;
   party_names: string[];
   weekends: string[];
+  preferred: string[] | null;
   favorite: string | null;
   comment: string | null;
   updated_at: string;
@@ -27,11 +28,11 @@ const ORDINALS = ["1st", "2nd", "3rd"];
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z\s'-]/g, "").replace(/\s+/g, " ").trim();
 
-/** Picks in preference order. Older ballots stored a favorite plus an unordered list. */
+/** Favorites, best first. Answers from before availability ranked every weekend they listed. */
 function ranked(r: Row): string[] {
-  return r.favorite && r.weekends.includes(r.favorite)
-    ? [r.favorite, ...r.weekends.filter((w) => w !== r.favorite)]
-    : r.weekends;
+  if (r.preferred) return r.preferred.slice(0, 3);
+  const all = r.favorite && r.weekends.includes(r.favorite) ? [r.favorite, ...r.weekends.filter((w) => w !== r.favorite)] : r.weekends;
+  return all.slice(0, 3);
 }
 
 export default async function ResultsPage() {
@@ -43,6 +44,8 @@ export default async function ResultsPage() {
   const rows = (await sql`
     SELECT voter_name, user_email, voter_phone, branch, connection, members, party_size, party_names,
            ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(weekends) WITH ORDINALITY AS u(d, i) ORDER BY i) AS weekends,
+           CASE WHEN preferred IS NULL THEN NULL ELSE
+             ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(preferred) WITH ORDINALITY AS u(d, i) ORDER BY i) END AS preferred,
            to_char(favorite, 'YYYY-MM-DD') AS favorite, comment,
            to_char(updated_at AT TIME ZONE 'America/Chicago', 'Mon DD, HH12:MI AM') AS updated_at
     FROM ballots ORDER BY updated_at DESC
@@ -55,17 +58,20 @@ export default async function ResultsPage() {
     let people = 0;
     const byBranch: Record<string, number> = {};
     for (const r of rows) {
-      const i = ranked(r).indexOf(w.friday);
-      if (i < 0) continue;
-      if (i < 3) ranks[i]++;
-      points += r.party_size * (WEIGHTS[i] ?? 1);
+      if (!r.weekends.includes(w.friday)) continue;
       people += r.party_size;
       byBranch[r.branch] = (byBranch[r.branch] ?? 0) + r.party_size;
+      const i = ranked(r).indexOf(w.friday);
+      if (i < 0) continue;
+      ranks[i]++;
+      points += r.party_size * WEIGHTS[i];
     }
     return { ...w, ranks, points, people, byBranch };
   });
-  const max = Math.max(1, ...tallies.map((t) => t.points));
-  const best = Math.max(...tallies.map((t) => t.points));
+  // Most people able to come wins; favorites break ties.
+  const order = [...tallies].sort((a, b) => b.people - a.people || b.points - a.points);
+  const leaders = order.filter((t) => t.people > 0).slice(0, 3);
+  const best = leaders[0];
 
   // People named on more than one response.
   const seen = new Map<string, { display: string; voters: string[] }>();
@@ -90,14 +96,32 @@ export default async function ResultsPage() {
         </p>
       </div>
 
+      {leaders.length > 0 && (
+        <section aria-label="Leading weekends" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
+          {leaders.map((t, i) => (
+            <div key={t.friday} className={`flex flex-col gap-1 rounded-[14px] px-5 py-4 ${i === 0 ? "bg-rust text-white" : "border border-peach-line bg-white"}`}>
+              <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${i === 0 ? "text-white/85" : "text-rust"}`}>
+                {i === 0 ? "Leading" : i === 1 ? "Runner-up" : "Third"}
+              </span>
+              <span className="text-[17px] font-semibold">{t.label}</span>
+              <span className={`text-sm ${i === 0 ? "text-white/85" : "text-muted"}`}>
+                {t.people} of {totalPeople} can come · {t.points} favorite pts
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+
       <div className="rounded-[18px] border border-line bg-white p-5 sm:p-8">
         <p className="mb-5 text-sm text-muted">
-          Each person counts 3 points for a top choice, 2 for second and 1 for third. The bar shows the points; the
-          numbers count how many responses ranked the weekend 1st, 2nd or 3rd.
+          The bar shows how many people can come each weekend, counting everyone each response is for. The darker part
+          is people who chose it as a favorite. Favorites score 3 points per person for a top choice, 2 for second and
+          1 for third, and break ties.
         </p>
         <ul className="flex flex-col gap-4">
           {tallies.map((t) => {
-            const top = t.points === best && best > 0;
+            const top = best?.friday === t.friday;
+            const fav = rows.reduce((n, r) => n + (ranked(r).includes(t.friday) ? r.party_size : 0), 0);
             return (
               <li key={t.friday}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
@@ -106,13 +130,14 @@ export default async function ResultsPage() {
                     {t.note && <span className="ml-2 text-xs text-moss">{t.note}</span>}
                   </span>
                   <span className="text-sm whitespace-nowrap text-muted tabular-nums">
-                    {t.points} pts · {t.people} {t.people === 1 ? "person" : "people"}
+                    {t.people} of {totalPeople} can come
                     {t.ranks.some(Boolean) &&
                       ` · ${t.ranks.map((n, i) => (n ? `${n}× ${ORDINALS[i]}` : "")).filter(Boolean).join(", ")}`}
                   </span>
                 </div>
-                <div className="mt-1.5 h-3 rounded-full bg-peach">
-                  <div className={`h-3 rounded-full ${top ? "bg-rust" : "bg-[#D9A77E]"}`} style={{ width: `${(t.points / max) * 100}%` }} />
+                <div className="relative mt-1.5 h-3 overflow-hidden rounded-full bg-peach">
+                  <div className="absolute inset-y-0 left-0 rounded-full bg-[#E3BFA0]" style={{ width: `${(t.people / Math.max(1, totalPeople)) * 100}%` }} />
+                  <div className={`absolute inset-y-0 left-0 rounded-full ${top ? "bg-rust" : "bg-[#B86F3C]"}`} style={{ width: `${(fav / Math.max(1, totalPeople)) * 100}%` }} />
                 </div>
                 {t.people > 0 && (
                   <p className="mt-1 text-xs text-muted">
@@ -151,7 +176,8 @@ export default async function ResultsPage() {
                   <th className="p-3">Responder</th>
                   <th className="p-3">Branch</th>
                   <th className="p-3">Responding for</th>
-                  <th className="p-3">Weekends, in order</th>
+                  <th className="p-3">Favorites</th>
+                  <th className="p-3">Can make</th>
                   <th className="p-3">Note</th>
                 </tr>
               </thead>
@@ -193,11 +219,17 @@ export default async function ResultsPage() {
                       <ol className="space-y-0.5">
                         {ranked(r).map((f, i) => (
                           <li key={f}>
-                            {i < 3 ? `${ORDINALS[i]}: ` : ""}
-                            {weekendFor(f)?.label ?? f}
+                            {ORDINALS[i]}: {weekendFor(f)?.label ?? f}
                           </li>
                         ))}
                       </ol>
+                    </td>
+                    <td className="p-3 text-xs">
+                      <ul className="space-y-0.5">
+                        {r.weekends.map((f) => (
+                          <li key={f}>{weekendFor(f)?.label ?? f}</li>
+                        ))}
+                      </ul>
                     </td>
                     <td className="p-3 text-xs">{r.comment}</td>
                   </tr>

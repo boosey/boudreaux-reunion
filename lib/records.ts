@@ -2,7 +2,7 @@
 // which branch they're in, who their relatives are, and how to search them.
 // Pure functions, used on the server and in the response form.
 
-import { CONNECTIONS, FAMILY_BRANCHES, type Connection, type FamilyBranch, type PlacedPerson, type Relation } from "./family";
+import { CONNECTIONS, FAMILY_BRANCHES, type Connection, type FamilyBranch, type Relation } from "./family";
 
 export type TreeRecord = {
   id: number;
@@ -60,26 +60,6 @@ export class FamilyRecords {
       seen.add(k);
       out.push(k);
       queue.push(...(this.children.get(k) ?? []));
-    }
-    return out;
-  }
-
-  /** Everyone placed on the reunion tree, for the tree views. Spouses sit beside the person they married. */
-  placed(): PlacedPerson[] {
-    const out: PlacedPerson[] = [];
-    for (const [id, at] of this.place) {
-      if (at.generation <= 2) continue;
-      const r = this.byId.get(id)!;
-      out.push({ name: r.name, tag: "", record: true, ...at });
-    }
-    for (const [id, at] of this.place) {
-      if (at.generation <= 2) continue;
-      const r = this.byId.get(id)!;
-      for (const s of r.spouses) {
-        const sp = this.byId.get(s);
-        if (!sp || this.place.has(s)) continue;
-        out.push({ name: sp.name, tag: `Married ${firstName(r.name)}`, record: true, ...at });
-      }
     }
     return out;
   }

@@ -55,3 +55,68 @@ textarea.field {
   padding: 0.75rem;
 }
 }
+
+/* Family tree chart: each family hangs its children from a line below the couple. */
+.ft ul {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-top: 22px;
+}
+.ft > ul {
+  padding-top: 0;
+}
+.ft li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 7px 0;
+}
+.ft > ul > li {
+  padding-top: 0;
+}
+.ft li::before,
+.ft li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 22px;
+  border-top: 2px solid #b9a68d;
+}
+.ft li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid #b9a68d;
+}
+.ft li:only-child::before,
+.ft li:only-child::after,
+.ft > ul > li::before,
+.ft > ul > li::after {
+  display: none;
+}
+.ft li:only-child {
+  padding-top: 0;
+}
+.ft li:first-child::before,
+.ft li:last-child::after {
+  border: 0 none;
+}
+.ft li:last-child::before {
+  border-right: 2px solid #b9a68d;
+  border-radius: 0 8px 0 0;
+}
+.ft li:first-child::after {
+  border-radius: 8px 0 0 0;
+}
+.ft ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin-left: -1px;
+  height: 22px;
+  border-left: 2px solid #b9a68d;
+}

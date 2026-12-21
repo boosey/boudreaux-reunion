@@ -32,8 +32,10 @@ CREATE TABLE ballots (
   members jsonb NOT NULL DEFAULT '[]'::jsonb,
   party_size int NOT NULL CHECK (party_size BETWEEN 1 AND 50),
   party_names text[] NOT NULL DEFAULT '{}',
-  -- Up to 3 Fridays, top choice first.
+  -- Every weekend (by its Friday) the responder can make, in date order.
   weekends date[] NOT NULL DEFAULT '{}',
+  -- Up to 3 favorites from weekends, top choice first. Null on older answers.
+  preferred date[],
   favorite date,
   comment text,
   -- The tree person this responder said is them.
