@@ -78,7 +78,7 @@ export function blank(id: string, role = "Self", target = ""): Person {
     email: "",
     phone: "",
     directory: false,
-    updates: false,
+    updates: role === "Self",
   };
 }
 export function restore(b: Legacy | null): Person[] {
@@ -97,6 +97,8 @@ export function restore(b: Legacy | null): Person[] {
       email: b.user_email,
       phone: b.voter_phone || "",
       ref: b.tree_person_id ? "r" + b.tree_person_id : "",
+      // Older responses never asked about updates, so don't opt them in.
+      updates: false,
     },
     ...members.map((m, i) => ({
       ...blank("guest" + i, m.relation || "Other", me.id),

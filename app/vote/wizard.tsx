@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Baby, Check, Heart, Plus, Trash2, X } from "lucide-react";
 import EditLink from "@/components/edit-link";
 import WeekendCalendar from "./weekend-calendar";
 import { saveBallot } from "./actions";
@@ -22,11 +22,35 @@ const LAST = STEPS.length - 1;
 const first = (name: string) => name.split(" ")[0] || name;
 const ORD = ["1st", "2nd", "3rd"];
 
+/** Round "add" icon: a child (baby) or spouse (heart) with a small plus badge at its top right. */
+function AddIcon({ kind, size = 36 }: { kind: "child" | "spouse"; size?: number }) {
+  const Icon = kind === "child" ? Baby : Heart;
+  return (
+    <span className="relative inline-grid shrink-0 place-items-center rounded-full border-2 align-middle border-rust bg-white text-rust" style={{ width: size, height: size }}>
+      <Icon size={Math.round(size * 0.5)} aria-hidden />
+      <span
+        aria-hidden
+        className="absolute grid place-items-center rounded-full bg-rust text-white"
+        style={{ width: Math.round(size * 0.42), height: Math.round(size * 0.42), top: -size * 0.12, right: -size * 0.12 }}
+      >
+        <Plus size={Math.round(size * 0.3)} strokeWidth={3.5} />
+      </span>
+    </span>
+  );
+}
+
+const icons = (
+  <span className="mt-3 grid gap-2 text-[15px]">
+    <span className="flex items-center gap-2.5"><AddIcon kind="child" size={30} /> adds a child</span>
+    <span className="flex items-center gap-2.5"><AddIcon kind="spouse" size={30} /> adds a husband or wife</span>
+  </span>
+);
+
 const INTROS: ((friend: boolean) => [string, ReactNode])[] = [
   () => ["Your branch", "Pick which of Alex and Iola's children your family comes from."],
-  (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", "Tap your name on the tree. Not there? Use + child or + spouse to add yourself."]),
-  (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", "Add as much of your family as you like, but at least everyone you're responding for."]),
-  () => ["Who's coming", "Check everyone you're answering for."],
+  (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", <>Tap <strong>your name</strong> on the tree. Not there? Add yourself as a child of your parents or the husband or wife of your spouse.{icons}</>]),
+  (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", <>Add as much of your family as you like, but at least everyone you&apos;re responding for.{icons}</>]),
+  () => ["Who's coming", <>Check everyone you&apos;re <strong>answering for</strong>.</>],
   () => ["Weekends", <>Mark every weekend you <strong>could</strong> come.</>],
   () => ["Top 3", "Rank your favorite weekends, best first."],
 ];
@@ -292,15 +316,15 @@ export default function Wizard({
     const canAdd = step === 1 || (step === 2 && mine.has(n.ref));
     if (!canAdd) return null;
     const couple = [n, ...f.spouses].map((x) => first(x.name)).join(" & ");
-    const btn = "min-h-8 rounded-full border border-rust/40 bg-white px-2 py-0.5 text-sm font-semibold leading-none text-rust hover:bg-sage";
+    const btn = "grid place-items-center rounded-full p-1 hover:bg-sage";
     return (
       <span className="flex flex-wrap gap-1.5">
         <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${couple}'s child` : `Add a child of ${couple}`} onClick={() => startDraft(step === 1 ? "me-child" : "child", n.ref)}>
-          + child
+          <AddIcon kind="child" />
         </button>
         {f.spouses.length === 0 && (
           <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${first(n.name)}'s husband or wife` : `Add ${first(n.name)}'s husband or wife`} onClick={() => startDraft(step === 1 ? "me-spouse" : "spouse", n.ref)}>
-            + spouse
+            <AddIcon kind="spouse" />
           </button>
         )}
       </span>
@@ -359,16 +383,24 @@ export default function Wizard({
     return (
       <li key={f.node.ref}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          {row.map((n, i) =>
-            i === 0 ? (
-              chip(n, n !== f.node)
-            ) : (
-              <span key={n.ref} className="flex items-center gap-2">
-                <span aria-hidden className="text-sm text-muted">&amp;</span>
-                {chip(n, true)}
-              </span>
-            ),
-          )}
+          <span
+            className={
+              row.length > 1
+                ? "flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border-2 border-[#9fb4a6] bg-white/70 p-1.5"
+                : "contents"
+            }
+          >
+            {row.map((n, i) =>
+              i === 0 ? (
+                chip(n, n !== f.node)
+              ) : (
+                <span key={n.ref} className="flex items-center gap-2">
+                  <span aria-hidden className="text-sm text-muted">&amp;</span>
+                  {chip(n, true)}
+                </span>
+              ),
+            )}
+          </span>
           {rowActions(f)}
         </div>
         {draftForm(f)}
@@ -386,8 +418,8 @@ export default function Wizard({
       title: friend ? "Tell us your name" : "Find yourself on the tree",
       hint: friend ? null : (
         <>
-          Tap your name if you&apos;re on the tree. Not there? Use <strong>+ child</strong> beside your parents, or <strong>+ spouse</strong> beside
-          your husband or wife, and add yourself.
+          Tap your name if you&apos;re on the tree. Not there? Tap <AddIcon kind="child" size={24} /> beside your parents, or{" "}
+          <AddIcon kind="spouse" size={24} /> beside your husband or wife, and add yourself.
         </>
       ),
     },
@@ -395,8 +427,8 @@ export default function Wizard({
       title: friend ? "Who's coming with you?" : "Fill in your family",
       hint: friend ? "Add the name of everyone coming with you." : (
         <>
-          Fill in as much of your family as you like, but at least everyone you&apos;re responding for. Use <strong>+ child</strong> and{" "}
-          <strong>+ spouse</strong> to add anyone missing.
+          Fill in as much of your family as you like, but at least everyone you&apos;re responding for. Tap <AddIcon kind="child" size={24} /> to
+          add a child, or <AddIcon kind="spouse" size={24} /> to add a husband or wife.
         </>
       ),
     },
@@ -673,6 +705,12 @@ export default function Wizard({
                     </>
                   )}
                 </>
+              )}
+              {(step === 1 || step === 2) && (
+                <div className="mt-1 grid gap-1.5 text-xs text-muted">
+                  <span className="flex items-center gap-2"><AddIcon kind="child" size={24} />Add a child</span>
+                  <span className="flex items-center gap-2"><AddIcon kind="spouse" size={24} />Add a husband or wife</span>
+                </div>
               )}
               <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted">
                 <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border-2 border-focus bg-[#fde7c4]" />You</span>
