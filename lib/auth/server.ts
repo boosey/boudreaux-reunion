@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 const cookie = "reunion-session";
-export type Session = { id: string; admin: boolean; email?: string };
+export type Session = { id: string; admin: boolean; email?: string; link?: boolean };
 
 function key() {
   const secret = process.env.SESSION_SECRET;
@@ -22,8 +22,8 @@ export function checkCode(input: string) {
   return timingSafeEqual(supplied, digest(family)) ? "family" : "invalid";
 }
 
-async function issue({ id, admin, email }: Session, purpose: "edit" | "session", seconds: number) {
-  return new EncryptJWT(email ? { admin, email } : { admin }).setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+async function issue({ id, admin, email, link }: Session, purpose: "edit" | "session", seconds: number) {
+  return new EncryptJWT({ admin, ...(email ? { email } : {}), ...(link ? { link } : {}) }).setProtectedHeader({ alg: "dir", enc: "A256GCM" })
     .setSubject(id).setAudience(purpose).setIssuedAt().setExpirationTime(Math.floor(Date.now()/1000) + seconds)
     .encrypt(key());
 }
@@ -36,14 +36,16 @@ async function read(token: string, audience: "edit" | "session"): Promise<Sessio
     });
     if (!payload.sub || !payload.exp) return null;
     const email = typeof payload.email === "string" ? payload.email : undefined;
-    return { id: payload.sub, admin: audience === "session" && payload.admin === true, ...(email ? { email } : {}) };
+    return { id: payload.sub, admin: audience === "session" && payload.admin === true, ...(email ? { email } : {}), ...(payload.link === true ? { link: true } : {}) };
   } catch {
     return null;
   }
 }
 
 export async function session() {
-  return read((await cookies()).get(cookie)?.value ?? "", "session");
+  const s = await read((await cookies()).get(cookie)?.value ?? "", "session");
+  // Sessions from before email sign-in (no email, not opened from an edit link) must sign in again.
+  return s && (s.email || s.link) ? s : null;
 }
 
 export async function signIn(user: Session) {
