@@ -26,7 +26,7 @@ const INTROS: ((friend: boolean) => [string, ReactNode])[] = [
   () => ["Your branch", "Pick which of Alex and Iola's children your family comes from."],
   (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", <>Tap <strong>your name</strong> on the tree. Not there? Use + child or + spouse to add yourself.</>]),
   (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", "Add as much of your family as you like, but at least everyone you're responding for."]),
-  () => ["Who's coming", "Check everyone you're answering for."],
+  () => ["Who's coming", <>Check everyone you&apos;re <strong>answering for</strong>.</>],
   () => ["Weekends", <>Mark every weekend you <strong>could</strong> come.</>],
   () => ["Top 3", "Rank your favorite weekends, best first."],
 ];
