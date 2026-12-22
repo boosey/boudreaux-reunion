@@ -1,18 +1,24 @@
 "use client";
 
-import { ArrowRight, KeyRound } from "lucide-react";
-import { useActionState } from "react";
+import { ArrowRight, KeyRound, Mail } from "lucide-react";
+import { useActionState, useState } from "react";
 import { enter } from "../actions";
 
 export default function SignInCard() {
   const [error, action, busy] = useActionState(enter, "");
+  const [email, setEmail] = useState("");
   return (
     <form action={action}>
-      <div className="access-bar">
+      <div className="access-card">
+        <label>
+          <Mail size={20} aria-hidden />
+          <span className="sr-only">Your email address</span>
+          <input type="email" name="email" required maxLength={200} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Your email address" />
+        </label>
         <label>
           <KeyRound size={20} aria-hidden />
-          <span className="sr-only">Family passcode</span>
-          <input type="password" name="code" required autoComplete="current-password" placeholder="Family passcode" />
+          <span className="sr-only">Family secret code</span>
+          <input type="password" name="code" required autoComplete="current-password" placeholder="Family secret code" />
         </label>
         <button type="submit" disabled={busy}>
           {busy ? "Checking…" : "Come on in"} <ArrowRight size={18} aria-hidden />

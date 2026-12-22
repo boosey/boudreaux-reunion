@@ -21,6 +21,14 @@ const STEPS = ["Your branch", "Find yourself", "Your family", "Who's coming", "W
 const first = (name: string) => name.split(" ")[0] || name;
 const ORD = ["1st", "2nd", "3rd"];
 
+const INTROS: ((friend: boolean) => [string, string])[] = [
+  () => ["Your branch", "Pick which of Alex and Iola's children your family comes from."],
+  (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", "Tap your name on the tree. Not there? Use + child or + spouse to add yourself."]),
+  (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", "Add your husband or wife, children and grandchildren if they're missing."]),
+  () => ["Who's coming", "Check everyone you're answering for."],
+  () => ["Weekends", "Mark every weekend you could come, then pick your top 3."],
+];
+
 type Draft = { kind: "me-child" | "me-spouse" | "child" | "spouse"; ref: string };
 
 export default function Wizard({
@@ -29,21 +37,27 @@ export default function Wizard({
   token,
   records,
   heads,
+  email = "",
 }: {
   ballot: Ballot | null;
   household: string;
   token?: string;
   records: Match[];
   heads: Record<string, string>;
+  email?: string;
 }) {
   const [people, setPeople] = useState<Person[]>(() => {
     const known = new Set(records.map((m) => m.ref));
-    return restore(b).map((p) => (p.ref && !known.has(p.ref) ? { ...p, ref: "", uncertain: true } : p));
+    const restored = restore(b).map((p) => (p.ref && !known.has(p.ref) ? { ...p, ref: "", uncertain: true } : p));
+    // The email from the front page fills in yours if the response doesn't have one yet.
+    return restored.map((p, i) => (i === 0 && !p.email && email ? { ...p, email } : p));
   });
   const [branch, setBranch] = useState(b && (BRANCHES as readonly string[]).includes(b.branch) ? b.branch : "");
   const [step, setStep] = useState(b ? 4 : 0);
   const [furthest, setFurthest] = useState(step);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // A short explainer opens the first time each step is shown.
+  const [seen, setSeen] = useState<number[]>(b ? [0, 1, 2, 3, 4] : []);
   const [draftName, setDraftName] = useState("");
   const [available, setAvailable] = useState<string[]>(b?.weekends ?? []);
   const [favorites, setFavorites] = useState<string[]>(
@@ -147,8 +161,8 @@ export default function Wizard({
     setPeople(r.people.map((x) => (x.id === r.id ? { ...x, attending: true } : x)));
   }
 
-  function setMe(field: "email" | "phone", value: string) {
-    setPeople(people.map((p, i) => (i === 0 ? { ...p, [field]: value } : p)));
+  function setContact(id: string, field: "email" | "phone", value: string) {
+    setPeople(people.map((p) => (p.id === id ? { ...p, [field]: value } : p)));
   }
 
   function toggleAvailable(f: string) {
@@ -435,8 +449,23 @@ export default function Wizard({
     </div>
   );
 
+  const intro = INTROS[step](friend);
+  const dialog = !seen.includes(step) && (
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-ink/45 p-4" onKeyDown={(e) => e.key === "Escape" && setSeen([...seen, step])}>
+      <div role="dialog" aria-modal="true" aria-labelledby="intro-title" className="grid w-full max-w-sm gap-4 rounded-3xl bg-paper p-6 shadow-xl">
+        <p className="step-line !justify-start">Step {step + 1} of 5</p>
+        <h2 id="intro-title" className="-mt-2 font-display text-[28px] leading-tight">{intro[0]}</h2>
+        <p className="text-[17px] leading-relaxed text-body">{intro[1]}</p>
+        <button type="button" autoFocus className="primary" onClick={() => setSeen([...seen, step])}>
+          OK
+        </button>
+      </div>
+    </div>
+  );
+
   const header = (
     <div ref={top} className="mb-6 flex scroll-mt-4 flex-col gap-4">
+      {dialog}
       {stepNav}
       <div>
         <p className="step-line !justify-start">Step {step + 1} of 5</p>
@@ -536,21 +565,28 @@ export default function Wizard({
     </div>
   );
 
-  const contact = step === 3 && (
-    <section className="mt-8 grid max-w-xl gap-3 rounded-2xl border border-line bg-white p-5">
-      <h2 className="font-display text-2xl">How can we reach you?</h2>
-      <p className="text-sm text-muted">Only the organizers see this. It&apos;s optional, but it&apos;s how we&apos;ll send reunion details.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-[15px] font-semibold">
-          Email
-          <input type="email" className="field mt-1.5" value={me.email} maxLength={200} onChange={(e) => setMe("email", e.target.value)} />
-        </label>
-        <label className="text-[15px] font-semibold">
-          Phone
-          <input type="tel" className="field mt-1.5" value={me.phone} maxLength={40} onChange={(e) => setMe("phone", e.target.value)} />
-        </label>
-      </div>
-      <label className="toggle text-[15px]">
+  const contact = step === 3 && coming.length > 0 && (
+    <section className="mt-8 grid max-w-2xl gap-3 rounded-2xl border border-line bg-white p-5">
+      <h2 className="font-display text-2xl">How can we reach everyone?</h2>
+      <p className="text-sm text-muted">Optional. Only the organizers see these.</p>
+      <ul className="grid gap-4">
+        {coming.map((p) => (
+          <li key={p.id} className="grid gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
+            <p className="font-semibold">{p.name}{p.id === me.id && <span className="font-normal text-muted"> (you)</span>}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="text-sm font-semibold text-muted">
+                Email
+                <input type="email" className="field mt-1" value={p.email} maxLength={200} autoComplete={p.id === me.id ? "email" : "off"} onChange={(e) => setContact(p.id, "email", e.target.value)} />
+              </label>
+              <label className="text-sm font-semibold text-muted">
+                Phone
+                <input type="tel" className="field mt-1" value={p.phone} maxLength={40} autoComplete={p.id === me.id ? "tel" : "off"} onChange={(e) => setContact(p.id, "phone", e.target.value)} />
+              </label>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <label className="toggle mt-1 text-[15px]">
         <input type="checkbox" checked={me.updates} onChange={() => setPeople(people.map((p, i) => (i === 0 ? { ...p, updates: !p.updates } : p)))} />
         Email me reunion updates
       </label>
@@ -618,7 +654,7 @@ export default function Wizard({
                 </>
               )}
               <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted">
-                <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded bg-ink" />You</span>
+                <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border-2 border-focus bg-[#fde7c4]" />You</span>
                 <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border border-dashed border-rust bg-white" />Added by you</span>
                 <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border border-line bg-[#f1f3ee]" />Passed away</span>
               </div>

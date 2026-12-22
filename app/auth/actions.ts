@@ -14,11 +14,13 @@ export async function enter(_: string, form: FormData) {
   const bucket = attempts.get(ip) ?? { until: now + 60000, count: 0 };
   attempts.set(ip, bucket);
   if (++bucket.count > 10) return "Too many attempts. Try again in a minute.";
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return "Enter a valid email address.";
   const role = checkCode(String(form.get("code") ?? "").trim());
   if (role === "unconfigured") return "Access is not set up yet. Please contact the organizer.";
   if (role === "invalid") return "That code didn’t match. Check your invitation and try again.";
   attempts.delete(ip);
-  await signIn({ id: crypto.randomUUID(), admin: role === "organizer" });
+  await signIn({ id: crypto.randomUUID(), admin: role === "organizer", email });
   redirect(role === "organizer" ? "/organizer" : "/vote");
 }
 

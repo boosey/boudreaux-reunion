@@ -37,6 +37,7 @@ export default async function VotePage() {
     <Wizard
       ballot={ballot}
       household={user.id}
+      email={user.email ?? ""}
       token={ballot ? await editToken(user.id) : undefined}
       records={records}
       heads={heads}
