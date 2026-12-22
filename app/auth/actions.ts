@@ -27,7 +27,7 @@ export async function enter(_: string, form: FormData) {
 export async function resume(_: string, form: FormData) {
   const user = await readEditToken(String(form.get("token") ?? ""));
   if (!user) return "This link is invalid or expired. Ask the organizer for a new link.";
-  await signIn(user);
+  await signIn({ ...user, link: true });
   redirect("/vote");
 }
 

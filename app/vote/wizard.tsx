@@ -22,12 +22,12 @@ const LAST = STEPS.length - 1;
 const first = (name: string) => name.split(" ")[0] || name;
 const ORD = ["1st", "2nd", "3rd"];
 
-const INTROS: ((friend: boolean) => [string, string])[] = [
+const INTROS: ((friend: boolean) => [string, ReactNode])[] = [
   () => ["Your branch", "Pick which of Alex and Iola's children your family comes from."],
   (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", "Tap your name on the tree. Not there? Use + child or + spouse to add yourself."]),
-  (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", "Add your husband or wife, children and grandchildren if they're missing."]),
+  (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", "Add as much of your family as you like, but at least everyone you're responding for."]),
   () => ["Who's coming", "Check everyone you're answering for."],
-  () => ["Weekends", "Mark every weekend you could come."],
+  () => ["Weekends", <>Mark every weekend you <strong>could</strong> come.</>],
   () => ["Top 3", "Rank your favorite weekends, best first."],
 ];
 
@@ -395,8 +395,8 @@ export default function Wizard({
       title: friend ? "Who's coming with you?" : "Fill in your family",
       hint: friend ? "Add the name of everyone coming with you." : (
         <>
-          Use <strong>+ child</strong> and <strong>+ spouse</strong> beside you and your family to fill in anyone missing. Once a child is there,
-          add their children too. The tree grows as you go.
+          Fill in as much of your family as you like, but at least everyone you&apos;re responding for. Use <strong>+ child</strong> and{" "}
+          <strong>+ spouse</strong> to add anyone missing.
         </>
       ),
     },
