@@ -171,7 +171,7 @@ export default async function ResultsPage() {
                       .filter((b) => t.byBranch[b] > 0)
                       .map(
                         (b) =>
-                          `${b === FRIEND_BRANCH ? "Friends" : b}: ${t.byBranch[b]}`,
+                          `${b === FRIEND_BRANCH ? "Extended family or friends" : b}: ${t.byBranch[b]}`,
                       )
                       .join(" · ")}
                   </p>

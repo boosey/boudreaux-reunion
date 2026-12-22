@@ -210,46 +210,52 @@ a {
   max-width: 490px;
   margin: 28px auto 0;
 }
-.access-bar {
-  display: flex;
-  padding: 6px;
-  border-radius: 40px;
+.access-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 28px;
   background: var(--color-paper);
   box-shadow:
     0 6px 22px #653e191c,
     0 0 0 1px #75552c38;
 }
-.access-bar label,
-.access-bar button {
+.access-card label,
+.access-card button {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 20px;
+  padding: 0 18px;
   height: 52px;
+  border-radius: 22px;
 }
-.access-bar label {
+.access-card label {
   min-width: 0;
-  flex: 1;
   color: var(--color-muted);
+  background: white;
+  box-shadow: 0 0 0 1px #75552c24;
 }
-.access-bar input {
+.access-card label:focus-within {
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+.access-card input {
   width: 0;
   flex: 1;
   color: var(--color-ink);
   font-size: 16px;
+  outline: none;
 }
-.access-bar input::placeholder {
+.access-card input::placeholder {
   color: var(--color-muted);
 }
-.access-bar button {
+.access-card button {
   justify-content: center;
-  border-radius: 40px;
   background: var(--color-ink);
   color: white;
   font-size: 16px;
   font-weight: 650;
 }
-.access-bar button:hover {
+.access-card button:hover {
   background: var(--color-rust);
 }
 .entry [role="alert"] {
@@ -273,18 +279,6 @@ a {
   }
   .entry {
     max-width: 380px;
-  }
-  .access-bar {
-    display: grid;
-    gap: 10px;
-    padding: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .access-bar label {
-    background: var(--color-paper);
-    border: 1px solid #75552c55;
-    border-radius: 40px;
   }
 }
 .tree-canvas {

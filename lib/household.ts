@@ -40,6 +40,8 @@ const personSchema = z.object({
   email: z.union([z.literal(""), z.email().max(200)]),
   directory: z.boolean(),
   updates: z.boolean(),
+  // Optional birth date (YYYY-MM-DD) for people added by a household.
+  birth: z.union([z.literal(""), z.string().regex(/^(19|20)\d\d-\d\d-\d\d$/)]).optional(),
 });
 export type Person = z.infer<typeof personSchema>;
 export type Match = {
