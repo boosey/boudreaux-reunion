@@ -128,7 +128,7 @@ export default function Wizard({
       ]);
     } else {
       const r = ensure(people, g, draft.ref);
-      setPeople([...r.people, { ...blank(newId(), draft.kind === "child" ? "Child" : "Spouse", r.id), name, attending: true }]);
+      setPeople([...r.people, { ...blank(newId(), draft.kind === "child" ? "Child" : "Spouse", r.id), name, attending: false }]);
     }
     setDraft(null);
     setDraftName("");
@@ -515,7 +515,7 @@ export default function Wizard({
             onSubmit={(e) => {
               e.preventDefault();
               if (!draftName.trim()) return;
-              setPeople([...people, { ...blank(newId(), "Other", me.id), name: draftName.trim(), attending: true }]);
+              setPeople([...people, { ...blank(newId(), "Other", me.id), name: draftName.trim(), attending: false }]);
               setDraftName("");
             }}
           >
