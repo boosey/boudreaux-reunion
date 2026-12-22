@@ -48,7 +48,7 @@ const icons = (
 
 const INTROS: ((friend: boolean) => [string, ReactNode])[] = [
   () => ["Your branch", "Pick which of Alex and Iola's children your family comes from."],
-  (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", <>Tap <strong>your name</strong> on the tree. Not there? Add yourself as a child of your parents or the husband or wife of your spouse.{icons}</>]),
+  (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", <>Tap <strong>your name</strong> on the tree. Not there? Tap a parent or your husband or wife, and pick <strong>I&apos;m their child</strong> or <strong>I&apos;m their husband or wife</strong>.</>]),
   (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", <>Add as much of your family as you like, but at least everyone you&apos;re responding for.{icons}</>]),
   () => ["Who's coming", <>Check everyone you&apos;re <strong>answering for</strong>.</>],
   () => ["Weekends", <>Mark every weekend you <strong>could</strong> come.</>],
@@ -82,6 +82,8 @@ export default function Wizard({
   const [step, setStep] = useState(b ? 4 : 0);
   const [furthest, setFurthest] = useState(b ? LAST : 0);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Step 2: the "This is me / I'm their child / I'm their husband or wife" menu under a tapped name.
+  const [menu, setMenu] = useState<{ fam: string; who: string } | null>(null);
   // A short explainer opens the first time each step is shown.
   const [seen, setSeen] = useState<number[]>(b ? STEPS.map((_, i) => i) : []);
   const [draftName, setDraftName] = useState("");
@@ -130,6 +132,7 @@ export default function Wizard({
   function go(n: number) {
     setError("");
     setDraft(null);
+    setMenu(null);
     setStep(n);
     setFurthest((f) => Math.max(f, n));
     requestAnimationFrame(() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -144,6 +147,7 @@ export default function Wizard({
   }
 
   function startDraft(kind: Draft["kind"], ref: string) {
+    setMenu(null);
     setDraft({ kind, ref });
     setDraftName("");
   }
@@ -151,6 +155,7 @@ export default function Wizard({
   function thatsMe(n: TNode) {
     setPeople([{ ...blank("self"), ref: n.ref, name: n.name, email: me.email, phone: me.phone, updates: me.updates, attending: true }]);
     setDraft(null);
+    setMenu(null);
   }
 
   function submitDraft() {
@@ -252,11 +257,11 @@ export default function Wizard({
   // ---- The vertical tree ----
   const personFor = (ref: string) => people.find((p) => identity(p) === ref);
 
-  function chip(n: TNode, spouse?: boolean) {
+  function chip(n: TNode, fam: string, spouse?: boolean) {
     const you = n.ref === selfRef && chosen;
     const p = personFor(n.ref);
     const isComing = !!p?.attending;
-    const interactive = step === 1 ? !n.dead : step === 3 ? !n.dead && allowed.has(n.ref) : false;
+    const interactive = step === 1 ? true : step === 3 ? !n.dead && allowed.has(n.ref) : false;
     const sub = [n.dead ? "Passed away" : n.added && !you ? "Added by you" : "", p?.birth ? `Born ${p.birth.slice(0, 4)}` : ""].filter(Boolean).join(" · ");
     const removable = step === 2 && n.added && p && p.id !== me.id;
     const tone = you
@@ -292,8 +297,12 @@ export default function Wizard({
           <button
             type="button"
             aria-pressed={step === 3 ? isComing : you}
-            onClick={() => (step === 3 ? toggleComing(n.ref) : thatsMe(n))}
-            title={step === 1 ? "That's me" : undefined}
+            aria-expanded={step === 1 ? menu?.who === n.ref : undefined}
+            onClick={() => {
+              if (step === 3) return toggleComing(n.ref);
+              setDraft(null);
+              setMenu(menu?.who === n.ref ? null : { fam, who: n.ref });
+            }}
             className={`${cls} hover:border-rust`}
           >
             {content}
@@ -313,21 +322,51 @@ export default function Wizard({
   function rowActions(f: TFam): ReactNode {
     const n = f.node;
     if (n.dead && step === 2) return null;
-    const canAdd = step === 1 || (step === 2 && mine.has(n.ref));
+    const canAdd = step === 2 && mine.has(n.ref);
     if (!canAdd) return null;
     const couple = [n, ...f.spouses].map((x) => first(x.name)).join(" & ");
     const btn = "grid place-items-center rounded-full p-1 hover:bg-sage";
     return (
       <span className="flex flex-wrap gap-1.5">
-        <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${couple}'s child` : `Add a child of ${couple}`} onClick={() => startDraft(step === 1 ? "me-child" : "child", n.ref)}>
+        <button type="button" className={btn} aria-label={`Add a child of ${couple}`} onClick={() => startDraft("child", n.ref)}>
           <AddIcon kind="child" />
         </button>
         {f.spouses.length === 0 && (
-          <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${first(n.name)}'s husband or wife` : `Add ${first(n.name)}'s husband or wife`} onClick={() => startDraft(step === 1 ? "me-spouse" : "spouse", n.ref)}>
+          <button type="button" className={btn} aria-label={`Add ${first(n.name)}'s husband or wife`} onClick={() => startDraft("spouse", n.ref)}>
             <AddIcon kind="spouse" />
           </button>
         )}
       </span>
+    );
+  }
+
+  function whoMenu(f: TFam): ReactNode {
+    if (step !== 1 || !menu || menu.fam !== f.node.ref) return null;
+    const n = g.get(menu.who);
+    if (!n) return null;
+    const couple = [f.node, ...f.spouses].map((x) => first(x.name)).join(" & ");
+    const single = n.ref === f.node.ref && f.spouses.length === 0;
+    const opt = "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-semibold hover:bg-sage";
+    return (
+      <div role="menu" aria-label={`Options for ${n.name}`} className="relative mt-2 mb-1 grid max-w-sm gap-0.5 rounded-2xl border border-rust bg-paper p-2 shadow-sm">
+        <button type="button" aria-label="Close" className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full hover:bg-sage" onClick={() => setMenu(null)}>
+          <X size={16} />
+        </button>
+        <p className="px-3 pt-1.5 pr-10 text-sm text-muted">{n.name}</p>
+        {!n.dead && (
+          <button type="button" role="menuitem" autoFocus className={opt} onClick={() => thatsMe(n)}>
+            <Check size={18} className="text-rust" aria-hidden /> This is me
+          </button>
+        )}
+        {!n.dead && single && (
+          <button type="button" role="menuitem" className={opt} onClick={() => startDraft("me-spouse", f.node.ref)}>
+            <Heart size={18} className="text-rust" aria-hidden /> I&apos;m {first(n.name)}&apos;s husband or wife
+          </button>
+        )}
+        <button type="button" role="menuitem" autoFocus={n.dead} className={opt} onClick={() => startDraft("me-child", f.node.ref)}>
+          <Baby size={18} className="text-rust" aria-hidden /> I&apos;m {couple}&apos;s child
+        </button>
+      </div>
     );
   }
 
@@ -392,17 +431,18 @@ export default function Wizard({
           >
             {row.map((n, i) =>
               i === 0 ? (
-                chip(n, n !== f.node)
+                chip(n, f.node.ref, n !== f.node)
               ) : (
                 <span key={n.ref} className="flex items-center gap-2">
                   <span aria-hidden className="text-sm text-muted">&amp;</span>
-                  {chip(n, true)}
+                  {chip(n, f.node.ref, true)}
                 </span>
               ),
             )}
           </span>
           {rowActions(f)}
         </div>
+        {whoMenu(f)}
         {draftForm(f)}
         {kids.length > 0 && (
           <ul aria-label={`Children of ${row.map((n) => n.name).join(" and ")}`}>{kids.map(family)}</ul>
@@ -418,8 +458,8 @@ export default function Wizard({
       title: friend ? "Tell us your name" : "Find yourself on the tree",
       hint: friend ? null : (
         <>
-          Tap your name if you&apos;re on the tree. Not there? Tap <AddIcon kind="child" size={24} /> beside your parents, or{" "}
-          <AddIcon kind="spouse" size={24} /> beside your husband or wife, and add yourself.
+          Tap your name and pick <strong>This is me</strong>. Not on the tree? Tap a parent and pick <strong>I&apos;m their child</strong>, or tap
+          your husband or wife and pick <strong>I&apos;m their husband or wife</strong>.
         </>
       ),
     },
@@ -706,7 +746,7 @@ export default function Wizard({
                   )}
                 </>
               )}
-              {(step === 1 || step === 2) && (
+              {step === 2 && (
                 <div className="mt-1 grid gap-1.5 text-xs text-muted">
                   <span className="flex items-center gap-2"><AddIcon kind="child" size={24} />Add a child</span>
                   <span className="flex items-center gap-2"><AddIcon kind="spouse" size={24} />Add a husband or wife</span>
