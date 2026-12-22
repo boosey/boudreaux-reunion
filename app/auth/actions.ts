@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { checkCode, clearSession, readEditToken, signIn } from "@/lib/auth/server";
+import { sql } from "@/lib/db";
 
 // Best-effort burst protection per warm Vercel instance.
 const attempts = new Map<string, { until: number; count: number }>();
@@ -20,6 +21,16 @@ export async function enter(_: string, form: FormData) {
   if (role === "unconfigured") return "Access is not set up yet. Please contact the organizer.";
   if (role === "invalid") return "That code didn’t match. Check your invitation and try again.";
   attempts.delete(ip);
+  if (role === "family") {
+    // Someone who already responded with this email picks up their saved response, just like their private link.
+    const [saved] = await sql`
+      SELECT user_id FROM ballots WHERE lower(trim(user_email)) = ${email}
+      ORDER BY updated_at DESC LIMIT 1`;
+    if (saved) {
+      await signIn({ id: String(saved.user_id), admin: false, email, link: true });
+      redirect("/vote");
+    }
+  }
   await signIn({ id: crypto.randomUUID(), admin: role === "organizer", email });
   redirect(role === "organizer" ? "/organizer" : "/vote");
 }
