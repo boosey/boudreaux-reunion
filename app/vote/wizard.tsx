@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Baby, Check, Heart, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Plus, Trash2, X } from "lucide-react";
 import EditLink from "@/components/edit-link";
 import WeekendCalendar from "./weekend-calendar";
 import { saveBallot } from "./actions";
@@ -258,15 +258,15 @@ export default function Wizard({
     const canAdd = step === 1 || (step === 2 && mine.has(n.ref));
     if (!canAdd) return null;
     const couple = [n, ...f.spouses].map((x) => first(x.name)).join(" & ");
-    const btn = "flex min-h-10 items-center gap-1.5 rounded-full border border-rust/40 bg-white px-3 text-sm font-semibold text-rust hover:bg-sage";
+    const btn = "min-h-8 rounded-full border border-rust/40 bg-white px-2 py-0.5 text-sm font-semibold leading-none text-rust hover:bg-sage";
     return (
       <span className="flex flex-wrap gap-1.5">
         <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${couple}'s child` : `Add a child of ${couple}`} onClick={() => startDraft(step === 1 ? "me-child" : "child", n.ref)}>
-          <Baby size={16} /> Add child
+          + child
         </button>
         {f.spouses.length === 0 && (
           <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${first(n.name)}'s husband or wife` : `Add ${first(n.name)}'s husband or wife`} onClick={() => startDraft(step === 1 ? "me-spouse" : "spouse", n.ref)}>
-            <Heart size={15} /> Add spouse
+            + spouse
           </button>
         )}
       </span>
@@ -338,7 +338,7 @@ export default function Wizard({
       title: friend ? "Tell us your name" : "Find yourself on the tree",
       hint: friend ? null : (
         <>
-          Tap your name if you&apos;re on the tree. Not there? Use <strong>Add child</strong> beside your parents, or <strong>Add spouse</strong> beside
+          Tap your name if you&apos;re on the tree. Not there? Use <strong>+ child</strong> beside your parents, or <strong>+ spouse</strong> beside
           your husband or wife, and add yourself.
         </>
       ),
@@ -347,7 +347,7 @@ export default function Wizard({
       title: friend ? "Who's coming with you?" : "Fill in your family",
       hint: friend ? "Add the name of everyone coming with you." : (
         <>
-          Use <strong>Add child</strong> and <strong>Add spouse</strong> beside you and your family to fill in anyone missing. Once a child is there,
+          Use <strong>+ child</strong> and <strong>+ spouse</strong> beside you and your family to fill in anyone missing. Once a child is there,
           add their children too. The tree grows as you go.
         </>
       ),
