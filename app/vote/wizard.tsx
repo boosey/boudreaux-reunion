@@ -521,12 +521,12 @@ export default function Wizard({
                 } ${v === FRIEND_BRANCH ? "sm:col-span-2" : ""}`}
               >
                 <span className="flex items-center justify-between gap-3 font-display text-2xl">
-                  {v === FRIEND_BRANCH ? "Friend of the family" : `${v}'s branch`}
+                  {v === FRIEND_BRANCH ? "Extended family or friend" : `${v}'s branch`}
                   {branch === v && <Check size={22} className="text-rust" />}
                 </span>
                 <small className="mt-1 text-sm text-muted">
                   {v === FRIEND_BRANCH
-                    ? "Not a descendant of Alex and Iola, but coming to celebrate"
+                    ? "Related another way, or a friend coming to celebrate"
                     : [head?.name ?? `${v} Boudreaux`, ...spouses].join(" & ") + (kids ? ` · ${kids} ${kids === 1 ? "child" : "children"}` : "")}
                 </small>
               </button>
