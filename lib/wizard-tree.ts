@@ -57,6 +57,12 @@ export function graph(records: Match[], people: Person[]): Graph {
     const t = keyOf.get(p.target);
     if (t && !p.uncertain) relate(identity(p), p.role, t);
   }
+  // Someone added as a couple's child is the child of both of them.
+  for (const n of g.values()) {
+    if (!n.added || n.parents.length !== 1) continue;
+    const other = g.get(n.parents[0])?.spouses ?? [];
+    if (other.length === 1) n.parents.push(other[0]);
+  }
   return g;
 }
 
@@ -120,6 +126,15 @@ export function line(g: Graph, selfRef: string): Set<string> {
   return out;
 }
 
+/** Who a responder may answer for: themselves, their spouses, descendants and descendants' spouses, and their parents. */
+export function answerable(g: Graph, selfRef: string): Set<string> {
+  const me = g.get(selfRef);
+  const out = line(g, selfRef);
+  for (const ref of [...out]) for (const s of g.get(ref)?.spouses ?? []) out.add(s);
+  for (const p of me?.parents ?? []) out.add(p);
+  return out;
+}
+
 let counter = 0;
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `n${Date.now()}-${counter++}`;
@@ -147,6 +162,12 @@ export function ensure(people: Person[], g: Graph, ref: string): { people: Perso
       people = r.people;
       target = r.id;
       role = "Child";
+    } else if (n.spouses.some((x) => mine.has(x) && x !== selfRef)) {
+      // Husband or wife of one of the responder's descendants.
+      const r = ensure(people, g, n.spouses.find((x) => mine.has(x) && x !== selfRef)!);
+      people = r.people;
+      target = r.id;
+      role = "Spouse";
     } else if (me && n.parents.some((p) => me.parents.includes(p))) role = "Sibling";
   }
   const p: Person = { ...blank(newId(), role, target), ref, name: n.name, dead: n.dead, attending: false };

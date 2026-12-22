@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { blank, validate, type Match } from "../lib/household";
-import { connectionOf, ensure, graph, line, subtree } from "../lib/wizard-tree";
+import { answerable, connectionOf, ensure, graph, line, subtree } from "../lib/wizard-tree";
 
 // Jerry & Cherry -> John (married to Kelly) -> Zach
 const rec = (ref: string, name: string, relatives: Match["relatives"], dead = false): Match => ({
@@ -49,4 +49,33 @@ test("someone new joins the tree as a child of an existing person", () => {
     validate({ people, branch: "Jerry", connection: "child", available: ["2027-03-05"], favorites: ["2027-03-05"], comment: "" }),
     undefined,
   );
+});
+
+test("a responder may answer for self, spouse, descendants and parents, not siblings", () => {
+  const people = [{ ...blank("self"), ref: "r3", name: "John" }];
+  const ok = answerable(graph(records, people), "r3");
+  assert.deepEqual([...ok].sort(), ["r10", "r11", "r3", "r4", "r5"]);
+  assert.equal(ok.has("r14"), false);
+});
+
+test("a descendant's spouse is counted through that descendant", () => {
+  let people = [{ ...blank("self"), ref: "r4", name: "Jerry" }];
+  const g = graph(records, people);
+  assert.equal(answerable(g, "r4").has("r10"), true);
+  const r = ensure(people, g, "r10");
+  people = r.people;
+  const kelly = people.find((p) => p.ref === "r10")!;
+  assert.equal(kelly.role, "Spouse");
+  assert.equal(people.find((p) => p.id === kelly.target)!.ref, "r3");
+});
+
+test("someone added as a couple's child can answer for both parents", () => {
+  const people = [
+    { ...blank("self", "", ""), name: "Robyn" },
+    { ...blank("a1", "Parent", "self"), ref: "r4", name: "Jerry", attending: false },
+  ];
+  const ok = answerable(graph(records, people), "uself");
+  assert.equal(ok.has("r4"), true);
+  assert.equal(ok.has("r5"), true);
+  assert.equal(ok.has("r14"), false);
 });

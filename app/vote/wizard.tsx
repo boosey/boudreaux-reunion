@@ -2,13 +2,13 @@
 
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, Plus, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Baby, Check, Heart, Plus, Trash2, X } from "lucide-react";
 import EditLink from "@/components/edit-link";
 import WeekendCalendar from "./weekend-calendar";
 import { saveBallot } from "./actions";
 import { BRANCHES, FRIEND_BRANCH, MAX_PICKS, weekendFor } from "@/lib/weekends";
 import { blank, identity, restore, validate, type Legacy, type Match, type Person } from "@/lib/household";
-import { connectionOf, ensure, graph, line, newId, positions, removeAdded, subtree, type TFam, type TNode } from "@/lib/wizard-tree";
+import { answerable, connectionOf, ensure, graph, line, newId, positions, removeAdded, subtree, type TFam, type TNode } from "@/lib/wizard-tree";
 
 export type Ballot = Legacy & {
   weekends: string[];
@@ -43,7 +43,6 @@ export default function Wizard({
   const [branch, setBranch] = useState(b && (BRANCHES as readonly string[]).includes(b.branch) ? b.branch : "");
   const [step, setStep] = useState(b ? 4 : 0);
   const [furthest, setFurthest] = useState(step);
-  const [focus, setFocus] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [draftName, setDraftName] = useState("");
   const [available, setAvailable] = useState<string[]>(b?.weekends ?? []);
@@ -64,6 +63,7 @@ export default function Wizard({
   const placed = useMemo(() => positions(fam), [fam]);
   const chosen = friend ? !!me.name.trim() : placed.has(selfRef) && !!me.name.trim();
   const mine = useMemo(() => (chosen && !friend ? line(g, selfRef) : new Set<string>()), [g, selfRef, chosen, friend]);
+  const allowed = useMemo(() => (chosen && !friend ? answerable(g, selfRef) : new Set<string>()), [g, selfRef, chosen, friend]);
   const coming = people.filter((p) => p.attending);
   const root = records.find((r) => r.ref === heads[branch]);
   const rootParents = (root?.relatives ?? []).filter((r) => r.role === "Parent").map((r) => records.find((x) => x.ref === r.ref)?.name).filter(Boolean) as string[];
@@ -73,7 +73,6 @@ export default function Wizard({
 
   function go(n: number) {
     setError("");
-    setFocus(null);
     setDraft(null);
     setStep(n);
     setFurthest((f) => Math.max(f, n));
@@ -95,7 +94,7 @@ export default function Wizard({
 
   function thatsMe(n: TNode) {
     setPeople([{ ...blank("self"), ref: n.ref, name: n.name, email: me.email, phone: me.phone, updates: me.updates, attending: true }]);
-    setFocus(null);
+    setDraft(null);
   }
 
   function submitDraft() {
@@ -119,7 +118,6 @@ export default function Wizard({
     }
     setDraft(null);
     setDraftName("");
-    setFocus(null);
   }
 
   function toggleComing(ref: string) {
@@ -195,42 +193,26 @@ export default function Wizard({
     );
 
   // ---- The vertical tree ----
-  const inLine = (ref: string) => mine.has(ref);
   const personFor = (ref: string) => people.find((p) => identity(p) === ref);
 
   function chip(n: TNode, spouse?: boolean) {
     const you = n.ref === selfRef && chosen;
     const p = personFor(n.ref);
     const isComing = !!p?.attending;
-    const interactive =
-      step === 1 ? true : step === 2 ? inLine(n.ref) : step === 3 ? !n.dead : false;
-    const pressed = step === 3 ? isComing : focus === n.ref;
-    return (
-      <button
-        key={n.ref}
-        type="button"
-        disabled={!interactive}
-        aria-pressed={interactive ? pressed : undefined}
-        onClick={() => {
-          if (step === 3) toggleComing(n.ref);
-          else {
-            setFocus(focus === n.ref ? null : n.ref);
-            setDraft(null);
-          }
-        }}
-        className={`flex min-h-12 max-w-full items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-[15px] leading-tight transition-colors ${
-          you
-            ? "border-ink bg-ink text-white"
-            : n.dead
-              ? "border-line bg-[#f1f3ee] text-muted"
-              : n.added
-                ? "border-dashed border-rust bg-white text-ink"
-                : "border-line bg-white text-ink"
-        } ${pressed && step !== 3 ? "ring-3 ring-focus" : ""} ${interactive ? "hover:border-rust" : "cursor-default"} ${
-          step === 3 && isComing && !you ? "border-rust bg-[#ecf6ee]" : ""
-        }`}
-      >
-        {step === 3 && !n.dead && (
+    const interactive = step === 1 ? !n.dead : step === 3 ? !n.dead && allowed.has(n.ref) : false;
+    const removable = step === 2 && n.added && p && p.id !== me.id;
+    const tone = you
+      ? "border-2 border-focus bg-[#fde7c4] text-ink shadow-[0_0_0_4px_#fde7c480]"
+      : step === 3 && isComing
+        ? "border-rust bg-[#ecf6ee] text-ink"
+        : n.dead
+          ? "border-line bg-[#f1f3ee] text-muted"
+          : n.added
+            ? "border-dashed border-rust bg-white text-ink"
+            : "border-line bg-white text-ink";
+    const content = (
+      <>
+        {step === 3 && !n.dead && allowed.has(n.ref) && (
           <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-md border ${isComing ? "border-rust bg-rust text-white" : "border-field bg-white"}`}>
             {isComing && <Check size={14} strokeWidth={3} />}
           </span>
@@ -240,104 +222,95 @@ export default function Wizard({
             {spouse && <span className="sr-only">married to </span>}
             {n.name}
           </span>
-          {(you || n.dead || n.added) && (
-            <small className={`block text-xs ${you ? "text-white/80" : "text-muted"}`}>
-              {you ? "You" : n.dead ? "Passed away" : "Added by you"}
-            </small>
-          )}
+          {(n.dead || n.added) && !you && <small className="block text-xs text-muted">{n.dead ? "Passed away" : "Added by you"}</small>}
         </span>
-      </button>
+        {you && <span className="rounded-full bg-focus px-2 py-0.5 text-xs font-bold text-white">You</span>}
+      </>
+    );
+    const cls = `flex min-h-12 max-w-full items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-[15px] leading-tight ${tone}`;
+    return (
+      <span key={n.ref} className="flex items-center gap-1">
+        {interactive ? (
+          <button
+            type="button"
+            aria-pressed={step === 3 ? isComing : you}
+            onClick={() => (step === 3 ? toggleComing(n.ref) : thatsMe(n))}
+            title={step === 1 ? "That's me" : undefined}
+            className={`${cls} hover:border-rust`}
+          >
+            {content}
+          </button>
+        ) : (
+          <span className={`${cls} ${step === 3 && !you ? "opacity-60" : ""}`}>{content}</span>
+        )}
+        {removable && (
+          <button type="button" aria-label={`Remove ${n.name}`} className="grid size-9 place-items-center rounded-full text-muted hover:bg-white hover:text-ink" onClick={() => setPeople(removeAdded(people, p!.id))}>
+            <X size={16} />
+          </button>
+        )}
+      </span>
     );
   }
 
-  function actionBox(n: TNode) {
-    const p = personFor(n.ref);
-    const nm = first(n.name);
-    const spouseOf = fam ? findSpouseNames(fam, n.ref) : [];
-    let body: ReactNode = null;
-    if (draft && draft.ref === n.ref) {
-      const label =
-        draft.kind === "me-child"
-          ? `Your full name, as ${nm}'s child`
-          : draft.kind === "me-spouse"
-            ? `Your full name, as ${nm}'s spouse`
-            : draft.kind === "child"
-              ? `Name of ${[nm, ...spouseOf.map(first)].join(" & ")}'s child`
-              : `Name of ${nm}'s spouse`;
-      body = (
-        <form
-          className="grid gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitDraft();
-          }}
-        >
-          <label className="text-sm font-semibold">
-            {label}
-            <input autoFocus className="field mt-1.5" value={draftName} maxLength={100} onChange={(e) => setDraftName(e.target.value)} />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button className="primary !min-h-11 !py-2" disabled={!draftName.trim()}>
-              <Plus size={16} /> Add to the tree
-            </button>
-            <button type="button" className="text-link" onClick={() => setDraft(null)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      );
-    } else if (step === 1) {
-      body = (
-        <div className="grid gap-2">
-          {!n.dead && (
-            <button type="button" className="primary !min-h-11 !justify-start !py-2" onClick={() => thatsMe(n)}>
-              <UserRound size={17} /> That&apos;s me
-            </button>
-          )}
-          <button type="button" className="secondary !min-h-11 !justify-start !py-2" onClick={() => startDraft("me-child", n.ref)}>
-            <Plus size={16} /> I&apos;m {nm}&apos;s child
-          </button>
-          <button type="button" className="secondary !min-h-11 !justify-start !py-2" onClick={() => startDraft("me-spouse", n.ref)}>
-            <Plus size={16} /> I&apos;m {nm}&apos;s husband or wife
-          </button>
-          {people.length > 1 && chosen && <small className="text-xs text-muted">Choosing again clears the relatives you added.</small>}
-        </div>
-      );
-    } else if (step === 2) {
-      body = (
-        <div className="grid gap-2">
-          {!n.dead && (
-            <button type="button" className="secondary !min-h-11 !justify-start !py-2" onClick={() => startDraft("child", n.ref)}>
-              <Plus size={16} /> Add a child of {[nm, ...spouseOf.map(first)].join(" & ")}
-            </button>
-          )}
-          {!n.dead && (
-            <button type="button" className="secondary !min-h-11 !justify-start !py-2" onClick={() => startDraft("spouse", n.ref)}>
-              <Plus size={16} /> Add {nm}&apos;s husband or wife
-            </button>
-          )}
-          {n.added && p && p.id !== me.id && (
-            <button type="button" className="text-link !justify-start" onClick={() => { setPeople(removeAdded(people, p.id)); setFocus(null); }}>
-              <Trash2 size={16} /> Remove {nm}
-            </button>
-          )}
-        </div>
-      );
-    }
+  function rowActions(f: TFam): ReactNode {
+    const n = f.node;
+    if (n.dead && step === 2) return null;
+    const canAdd = step === 1 || (step === 2 && mine.has(n.ref));
+    if (!canAdd) return null;
+    const couple = [n, ...f.spouses].map((x) => first(x.name)).join(" & ");
+    const btn = "flex min-h-10 items-center gap-1.5 rounded-full border border-rust/40 bg-white px-3 text-sm font-semibold text-rust hover:bg-sage";
     return (
-      <div className="relative mt-2 mb-1 max-w-sm rounded-2xl border border-rust bg-paper p-3 shadow-sm">
-        <button type="button" aria-label="Close" className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full hover:bg-sage" onClick={() => { setFocus(null); setDraft(null); }}>
+      <span className="flex flex-wrap gap-1.5">
+        <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${couple}'s child` : `Add a child of ${couple}`} onClick={() => startDraft(step === 1 ? "me-child" : "child", n.ref)}>
+          <Baby size={16} /> Add child
+        </button>
+        {f.spouses.length === 0 && (
+          <button type="button" className={btn} aria-label={step === 1 ? `Add yourself as ${first(n.name)}'s husband or wife` : `Add ${first(n.name)}'s husband or wife`} onClick={() => startDraft(step === 1 ? "me-spouse" : "spouse", n.ref)}>
+            <Heart size={15} /> Add spouse
+          </button>
+        )}
+      </span>
+    );
+  }
+
+  function draftForm(f: TFam): ReactNode {
+    if (!draft || draft.ref !== f.node.ref) return null;
+    const couple = [f.node, ...f.spouses].map((x) => first(x.name)).join(" & ");
+    const label =
+      draft.kind === "me-child"
+        ? `Your full name, as ${couple}'s child`
+        : draft.kind === "me-spouse"
+          ? `Your full name, as ${first(f.node.name)}'s husband or wife`
+          : draft.kind === "child"
+            ? `Name of ${couple}'s child`
+            : `Name of ${first(f.node.name)}'s husband or wife`;
+    return (
+      <form
+        className="relative mt-2 mb-1 grid max-w-sm gap-2 rounded-2xl border border-rust bg-paper p-3 shadow-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submitDraft();
+        }}
+      >
+        <button type="button" aria-label="Cancel" className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full hover:bg-sage" onClick={() => setDraft(null)}>
           <X size={16} />
         </button>
-        <p className="mb-2 pr-8 text-sm font-semibold">{n.name}</p>
-        {body}
-      </div>
+        <label className="pr-8 text-sm font-semibold">
+          {label}
+          <input autoFocus className="field mt-1.5" value={draftName} maxLength={100} onChange={(e) => setDraftName(e.target.value)} />
+        </label>
+        {draft.kind.startsWith("me-") && people.length > 1 && chosen && (
+          <small className="text-xs text-muted">This replaces your earlier choice and the relatives you added.</small>
+        )}
+        <button className="primary !min-h-11 !py-2" disabled={!draftName.trim()}>
+          <Plus size={16} /> Add to the tree
+        </button>
+      </form>
     );
   }
 
   function family(f: TFam): ReactNode {
     const row = [f.node, ...f.spouses];
-    const focused = row.find((n) => n.ref === focus);
     return (
       <li key={f.node.ref}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -348,12 +321,11 @@ export default function Wizard({
               {chip(s, true)}
             </span>
           ))}
+          {rowActions(f)}
         </div>
-        {focused && step !== 3 && actionBox(focused)}
+        {draftForm(f)}
         {f.children.length > 0 && (
-          <ul aria-label={`Children of ${row.map((n) => n.name).join(" and ")}`}>
-            {f.children.map(family)}
-          </ul>
+          <ul aria-label={`Children of ${row.map((n) => n.name).join(" and ")}`}>{f.children.map(family)}</ul>
         )}
       </li>
     );
@@ -366,8 +338,8 @@ export default function Wizard({
       title: friend ? "Tell us your name" : "Find yourself on the tree",
       hint: friend ? null : (
         <>
-          Tap your name, then <strong>That&apos;s me</strong>. Not there? Tap your parent and choose <strong>I&apos;m their child</strong>, or tap your
-          husband or wife and choose <strong>I&apos;m their husband or wife</strong>.
+          Tap your name if you&apos;re on the tree. Not there? Use <strong>Add child</strong> beside your parents, or <strong>Add spouse</strong> beside
+          your husband or wife, and add yourself.
         </>
       ),
     },
@@ -375,13 +347,14 @@ export default function Wizard({
       title: friend ? "Who's coming with you?" : "Fill in your family",
       hint: friend ? "Add the name of everyone coming with you." : (
         <>
-          Tap yourself or anyone below you to add a husband or wife, or a child. Once a child is there, tap them to add a grandchild. The tree grows as you go.
+          Use <strong>Add child</strong> and <strong>Add spouse</strong> beside you and your family to fill in anyone missing. Once a child is there,
+          add their children too. The tree grows as you go.
         </>
       ),
     },
     {
       title: "Who are you responding for?",
-      hint: friend ? "Check everyone you're answering for." : "Check everyone on the tree you're answering for. Leave others unchecked so each person is counted once.",
+      hint: friend ? "Check everyone you're answering for." : "Check everyone you're answering for: you, your husband or wife, your children and grandchildren and their families, and your parents. Other relatives answer for themselves.",
     },
     { title: "When can you come?", hint: "First mark every weekend that works for your group. Then choose your three favorites, best first." },
   ];
@@ -611,9 +584,10 @@ export default function Wizard({
                         className="text-link !justify-start"
                         onClick={() => {
                           let ps = people;
-                          for (const ref of mine) {
+                          const parents = g.get(selfRef)?.parents ?? [];
+                          for (const ref of allowed) {
                             const n = g.get(ref);
-                            if (!n || n.dead) continue;
+                            if (!n || n.dead || parents.includes(ref)) continue;
                             const r = ensure(ps, g, ref);
                             ps = r.people.map((x) => (x.id === r.id ? { ...x, attending: true } : x));
                           }
@@ -685,14 +659,4 @@ export default function Wizard({
       {bar}
     </div>
   );
-}
-
-function findSpouseNames(f: TFam, ref: string): string[] {
-  if (f.node.ref === ref) return f.spouses.map((s) => s.name);
-  if (f.spouses.some((s) => s.ref === ref)) return [f.node.name];
-  for (const c of f.children) {
-    const r = findSpouseNames(c, ref);
-    if (r.length) return r;
-  }
-  return [];
 }
