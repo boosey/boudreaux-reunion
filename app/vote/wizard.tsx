@@ -359,16 +359,24 @@ export default function Wizard({
     return (
       <li key={f.node.ref}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          {row.map((n, i) =>
-            i === 0 ? (
-              chip(n, n !== f.node)
-            ) : (
-              <span key={n.ref} className="flex items-center gap-2">
-                <span aria-hidden className="text-sm text-muted">&amp;</span>
-                {chip(n, true)}
-              </span>
-            ),
-          )}
+          <span
+            className={
+              row.length > 1
+                ? "flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border-2 border-[#9fb4a6] bg-white/70 p-1.5"
+                : "contents"
+            }
+          >
+            {row.map((n, i) =>
+              i === 0 ? (
+                chip(n, n !== f.node)
+              ) : (
+                <span key={n.ref} className="flex items-center gap-2">
+                  <span aria-hidden className="text-sm text-muted">&amp;</span>
+                  {chip(n, true)}
+                </span>
+              ),
+            )}
+          </span>
           {rowActions(f)}
         </div>
         {draftForm(f)}
