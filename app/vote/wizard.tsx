@@ -64,6 +64,20 @@ export default function Wizard({
   const chosen = friend ? !!me.name.trim() : placed.has(selfRef) && !!me.name.trim();
   const mine = useMemo(() => (chosen && !friend ? line(g, selfRef) : new Set<string>()), [g, selfRef, chosen, friend]);
   const allowed = useMemo(() => (chosen && !friend ? answerable(g, selfRef) : new Set<string>()), [g, selfRef, chosen, friend]);
+  // On "Your family", show only the responder's direct line: ancestors, spouses and descendants.
+  const direct = useMemo(() => {
+    const keep = new Set(mine);
+    const seen = new Set<string>();
+    const up = [selfRef, ...(g.get(selfRef)?.spouses ?? [])];
+    while (up.length) {
+      const r = up.pop()!;
+      if (seen.has(r)) continue;
+      seen.add(r);
+      keep.add(r);
+      up.push(...(g.get(r)?.parents ?? []));
+    }
+    return keep;
+  }, [g, selfRef, mine]);
   const coming = people.filter((p) => p.attending);
   const root = records.find((r) => r.ref === heads[branch]);
   const rootParents = (root?.relatives ?? []).filter((r) => r.role === "Parent").map((r) => records.find((x) => x.ref === r.ref)?.name).filter(Boolean) as string[];
@@ -309,8 +323,11 @@ export default function Wizard({
     );
   }
 
+  const shown = (f: TFam) => step !== 2 || !chosen || [f.node, ...f.spouses].some((n) => direct.has(n.ref));
+
   function family(f: TFam): ReactNode {
     const row = [f.node, ...f.spouses];
+    const kids = f.children.filter(shown);
     return (
       <li key={f.node.ref}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -324,8 +341,8 @@ export default function Wizard({
           {rowActions(f)}
         </div>
         {draftForm(f)}
-        {f.children.length > 0 && (
-          <ul aria-label={`Children of ${row.map((n) => n.name).join(" and ")}`}>{f.children.map(family)}</ul>
+        {kids.length > 0 && (
+          <ul aria-label={`Children of ${row.map((n) => n.name).join(" and ")}`}>{kids.map(family)}</ul>
         )}
       </li>
     );
