@@ -17,7 +17,8 @@ export type Ballot = Legacy & {
   comment: string | null;
 };
 
-const STEPS = ["Your branch", "Find yourself", "Your family", "Who's coming", "Weekends"];
+const STEPS = ["Your branch", "Find yourself", "Your family", "Who's coming", "Weekends", "Top 3"];
+const LAST = STEPS.length - 1;
 const first = (name: string) => name.split(" ")[0] || name;
 const ORD = ["1st", "2nd", "3rd"];
 
@@ -26,7 +27,8 @@ const INTROS: ((friend: boolean) => [string, string])[] = [
   (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", "Tap your name on the tree. Not there? Use + child or + spouse to add yourself."]),
   (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", "Add your husband or wife, children and grandchildren if they're missing."]),
   () => ["Who's coming", "Check everyone you're answering for."],
-  () => ["Weekends", "Mark every weekend you could come, then pick your top 3."],
+  () => ["Weekends", "Mark every weekend you could come."],
+  () => ["Top 3", "Rank your favorite weekends, best first."],
 ];
 
 type Draft = { kind: "me-child" | "me-spouse" | "child" | "spouse"; ref: string };
@@ -54,11 +56,13 @@ export default function Wizard({
   });
   const [branch, setBranch] = useState(b && (BRANCHES as readonly string[]).includes(b.branch) ? b.branch : "");
   const [step, setStep] = useState(b ? 4 : 0);
-  const [furthest, setFurthest] = useState(step);
+  const [furthest, setFurthest] = useState(b ? LAST : 0);
   const [draft, setDraft] = useState<Draft | null>(null);
   // A short explainer opens the first time each step is shown.
-  const [seen, setSeen] = useState<number[]>(b ? [0, 1, 2, 3, 4] : []);
+  const [seen, setSeen] = useState<number[]>(b ? STEPS.map((_, i) => i) : []);
   const [draftName, setDraftName] = useState("");
+  const [draftBirth, setDraftBirth] = useState("");
+  const today = new Date().toISOString().slice(0, 10);
   const [available, setAvailable] = useState<string[]>(b?.weekends ?? []);
   const [favorites, setFavorites] = useState<string[]>(
     (b?.preferred ?? (b?.favorite ? [b.favorite, ...b.weekends.filter((d) => d !== b.favorite)] : (b?.weekends ?? []))).slice(0, MAX_PICKS),
@@ -97,7 +101,7 @@ export default function Wizard({
   const rootParents = (root?.relatives ?? []).filter((r) => r.role === "Parent").map((r) => records.find((x) => x.ref === r.ref)?.name).filter(Boolean) as string[];
   const preferred = favorites.length === 0 && available.length === 1 ? available : favorites;
 
-  const canNext = [!!branch, chosen, true, coming.length > 0, available.length > 0 && preferred.length > 0][step];
+  const canNext = [!!branch, chosen, true, coming.length > 0, available.length > 0, preferred.length > 0][step];
 
   function go(n: number) {
     setError("");
@@ -131,7 +135,7 @@ export default function Wizard({
     const anchor = g.get(draft.ref)!;
     if (draft.kind === "me-child" || draft.kind === "me-spouse") {
       setPeople([
-        { ...blank("self"), name, email: me.email, phone: me.phone, updates: me.updates, attending: true },
+        { ...blank("self"), name, birth: draftBirth, email: me.email, phone: me.phone, updates: me.updates, attending: true },
         {
           ...blank(newId(), draft.kind === "me-child" ? "Parent" : "Spouse", "self"),
           ref: anchor.ref,
@@ -142,10 +146,11 @@ export default function Wizard({
       ]);
     } else {
       const r = ensure(people, g, draft.ref);
-      setPeople([...r.people, { ...blank(newId(), draft.kind === "child" ? "Child" : "Spouse", r.id), name, attending: false }]);
+      setPeople([...r.people, { ...blank(newId(), draft.kind === "child" ? "Child" : "Spouse", r.id), name, birth: draftBirth, attending: false }]);
     }
     setDraft(null);
     setDraftName("");
+    setDraftBirth("");
   }
 
   function toggleComing(ref: string) {
@@ -228,6 +233,7 @@ export default function Wizard({
     const p = personFor(n.ref);
     const isComing = !!p?.attending;
     const interactive = step === 1 ? !n.dead : step === 3 ? !n.dead && allowed.has(n.ref) : false;
+    const sub = [n.dead ? "Passed away" : n.added && !you ? "Added by you" : "", p?.birth ? `Born ${p.birth.slice(0, 4)}` : ""].filter(Boolean).join(" · ");
     const removable = step === 2 && n.added && p && p.id !== me.id;
     const tone = you
       ? "border-2 border-focus bg-[#fde7c4] text-ink shadow-[0_0_0_4px_#fde7c480]"
@@ -250,7 +256,7 @@ export default function Wizard({
             {spouse && <span className="sr-only">married to </span>}
             {n.name}
           </span>
-          {(n.dead || n.added) && !you && <small className="block text-xs text-muted">{n.dead ? "Passed away" : "Added by you"}</small>}
+          {sub && <small className="block text-xs text-muted">{sub}</small>}
         </span>
         {you && <span className="rounded-full bg-focus px-2 py-0.5 text-xs font-bold text-white">You</span>}
       </>
@@ -327,6 +333,10 @@ export default function Wizard({
           {label}
           <input autoFocus className="field mt-1.5" value={draftName} maxLength={100} onChange={(e) => setDraftName(e.target.value)} />
         </label>
+        <label className="text-sm font-semibold">
+          Birth date <span className="font-normal text-muted">(optional)</span>
+          <input type="date" className="field mt-1.5" value={draftBirth} min="1900-01-01" max={today} onChange={(e) => setDraftBirth(e.target.value)} />
+        </label>
         {draft.kind.startsWith("me-") && people.length > 1 && chosen && (
           <small className="text-xs text-muted">This replaces your earlier choice and the relatives you added.</small>
         )}
@@ -337,21 +347,28 @@ export default function Wizard({
     );
   }
 
-  const shown = (f: TFam) => step !== 2 || !chosen || [f.node, ...f.spouses].some((n) => direct.has(n.ref));
+  // Step 4 lists only people the responder can check; step 3 only their direct line.
+  const pickable = (n: TNode) => step !== 3 || !chosen || (!n.dead && allowed.has(n.ref));
+  const shown = (f: TFam) =>
+    step === 3 ? [f.node, ...f.spouses].some(pickable) : step !== 2 || !chosen || [f.node, ...f.spouses].some((n) => direct.has(n.ref));
+  const lift = (f: TFam): TFam[] => (shown(f) ? [f] : f.children.flatMap(lift));
 
   function family(f: TFam): ReactNode {
-    const row = [f.node, ...f.spouses];
-    const kids = f.children.filter(shown);
+    const row = [f.node, ...f.spouses].filter(pickable);
+    const kids = f.children.flatMap(lift);
     return (
       <li key={f.node.ref}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          {chip(f.node)}
-          {f.spouses.map((s) => (
-            <span key={s.ref} className="flex items-center gap-2">
-              <span aria-hidden className="text-sm text-muted">&amp;</span>
-              {chip(s, true)}
-            </span>
-          ))}
+          {row.map((n, i) =>
+            i === 0 ? (
+              chip(n, n !== f.node)
+            ) : (
+              <span key={n.ref} className="flex items-center gap-2">
+                <span aria-hidden className="text-sm text-muted">&amp;</span>
+                {chip(n, true)}
+              </span>
+            ),
+          )}
           {rowActions(f)}
         </div>
         {draftForm(f)}
@@ -387,7 +404,8 @@ export default function Wizard({
       title: "Who are you responding for?",
       hint: friend ? "Check everyone you're answering for." : "Check everyone you're answering for: you, your husband or wife, your children and grandchildren and their families, and your parents. Other relatives answer for themselves.",
     },
-    { title: "When can you come?", hint: "First mark every weekend that works for your group. Then choose your three favorites, best first." },
+    { title: "When can you come?", hint: "Mark every weekend that works for your group." },
+    { title: "Which weekends do you like best?", hint: "Tap up to three, best first. Tap again to take one out." },
   ];
 
   const stepNav = (
@@ -426,7 +444,7 @@ export default function Wizard({
           {error}
         </p>
       )}
-      {step < 4 ? (
+      {step < LAST ? (
         <button type="button" className="primary" disabled={!canNext} onClick={() => go(step + 1)} aria-describedby={!canNext ? "why-not" : undefined}>
           Next: {STEPS[step + 1]} <ArrowRight size={18} />
         </button>
@@ -442,7 +460,8 @@ export default function Wizard({
             friend ? "Enter your name to continue." : "Find yourself on the tree, or add yourself, to continue.",
             "",
             "Check at least one person who's coming.",
-            available.length ? "Choose at least your top weekend." : "Mark at least one weekend you can make.",
+            "Mark at least one weekend you can make.",
+            "Choose at least your top weekend.",
           ][step]}
         </p>
       )}
@@ -453,7 +472,7 @@ export default function Wizard({
   const dialog = !seen.includes(step) && (
     <div className="fixed inset-0 z-[100] grid place-items-center bg-ink/45 p-4" onKeyDown={(e) => e.key === "Escape" && setSeen([...seen, step])}>
       <div role="dialog" aria-modal="true" aria-labelledby="intro-title" className="grid w-full max-w-sm gap-4 rounded-3xl bg-paper p-6 shadow-xl">
-        <p className="step-line !justify-start">Step {step + 1} of 5</p>
+        <p className="step-line !justify-start">Step {step + 1} of {STEPS.length}</p>
         <h2 id="intro-title" className="-mt-2 font-display text-[28px] leading-tight">{intro[0]}</h2>
         <p className="text-[17px] leading-relaxed text-body">{intro[1]}</p>
         <button type="button" autoFocus className="primary" onClick={() => setSeen([...seen, step])}>
@@ -468,7 +487,7 @@ export default function Wizard({
       {dialog}
       {stepNav}
       <div>
-        <p className="step-line !justify-start">Step {step + 1} of 5</p>
+        <p className="step-line !justify-start">Step {step + 1} of {STEPS.length}</p>
         <h1 className="mt-1 font-display text-[34px] leading-tight sm:text-[42px]">{panels[step].title}</h1>
         {panels[step].hint && <p className="mt-2 max-w-[62ch] text-[16px] leading-relaxed text-body">{panels[step].hint}</p>}
       </div>
@@ -540,15 +559,17 @@ export default function Wizard({
             ))}
           </ul>
           <form
-            className="flex gap-2"
+            className="flex flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (!draftName.trim()) return;
-              setPeople([...people, { ...blank(newId(), "Other", me.id), name: draftName.trim(), attending: false }]);
+              setPeople([...people, { ...blank(newId(), "Other", me.id), name: draftName.trim(), birth: draftBirth, attending: false }]);
               setDraftName("");
+              setDraftBirth("");
             }}
           >
             <input className="field" aria-label="Name" placeholder="Full name" value={draftName} maxLength={100} onChange={(e) => setDraftName(e.target.value)} />
+            <input type="date" className="field !w-auto" aria-label="Birth date (optional)" title="Birth date (optional)" value={draftBirth} min="1900-01-01" max={today} onChange={(e) => setDraftBirth(e.target.value)} />
             <button className="primary !min-h-[46px] shrink-0" disabled={!draftName.trim()}>
               <Plus size={16} /> Add
             </button>
@@ -607,7 +628,7 @@ export default function Wizard({
               </p>
               {fam ? (
                 <ul className="vt">
-                  {family(fam)}
+                  {lift(fam).map(family)}
                 </ul>
               ) : (
                 <p className="text-muted">This branch isn&apos;t on the tree yet.</p>
@@ -667,20 +688,20 @@ export default function Wizard({
     );
 
   // Step 5: weekends
+  if (step === 4)
+    return (
+    <div>
+      {header}
+      <WeekendCalendar available={available} top={preferred} onToggle={toggleAvailable} />
+      {bar}
+    </div>
+  );
+
   return (
     <div>
       {header}
-      <h2 className="mb-3 font-display text-2xl">Every weekend you could come</h2>
-      <WeekendCalendar available={available} top={preferred} onToggle={toggleAvailable} />
-      <section className="mt-8 grid gap-3">
-        <h2 className="font-display text-2xl">Your three favorites</h2>
-        <p className="text-sm text-muted">
-          {available.length === 0
-            ? "Mark the weekends you can make above, then choose your favorites here."
-            : available.length === 1
-              ? "You marked one weekend, so it's your top choice."
-              : "Tap up to three, best first. Tap again to take one out."}
-        </p>
+      <section className="grid gap-3">
+        {available.length === 1 && <p className="text-[15px] text-muted">You marked one weekend, so it&apos;s your top choice.</p>}
         {available.length > 1 && (
           <ul className="flex flex-wrap gap-2">
             {available.map((f) => {
@@ -693,7 +714,7 @@ export default function Wizard({
                     disabled={rank < 0 && favorites.length >= MAX_PICKS}
                     onClick={() => toggleFavorite(f)}
                     className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-[15px] font-semibold disabled:opacity-45 ${
-                      rank >= 0 ? "border-rust bg-rust text-white" : "border-line bg-white hover:bg-sage"
+                      rank >= 0 ? "border-rust bg-rust text-white hover:bg-rust-dark" : "border-line bg-white hover:bg-sage"
                     }`}
                   >
                     {rank >= 0 ? <span className="rounded-full bg-white px-1.5 text-xs text-rust">{ORD[rank]}</span> : <Plus size={15} />}
