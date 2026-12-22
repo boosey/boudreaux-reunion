@@ -5,7 +5,8 @@ import { FAMILY_BRANCHES } from "./family";
 import { identity, type Match, type Person } from "./household";
 
 // Never include contact details, ballot IDs or edit credentials in search results.
-export async function matches() {
+/** Everyone on the tree. Pass a household id to leave out that household's own answers. */
+export async function matches(exceptUser?: string) {
   const records = await loadRecords();
   const family = new FamilyRecords(records);
   const results = new Map<string, Match>();
@@ -45,7 +46,8 @@ export async function matches() {
     }
   }
   const rows =
-    (await sql`SELECT household,branch FROM ballots WHERE household IS NOT NULL ORDER BY created_at`) as {
+    (await sql`SELECT household,branch FROM ballots WHERE household IS NOT NULL
+      AND user_id IS DISTINCT FROM ${exceptUser ?? null} ORDER BY created_at`) as {
       household: Person[];
       branch: string;
     }[];

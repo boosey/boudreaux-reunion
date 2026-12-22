@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 import { session, editToken } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { matches } from "@/lib/matches";
-import BallotForm, { type Ballot } from "./ballot-form";
+import { loadRecords } from "@/lib/tree-db";
+import { FamilyRecords } from "@/lib/records";
+import { FAMILY_BRANCHES } from "@/lib/family";
+import Wizard, { type Ballot } from "./wizard";
 
 export const dynamic = "force-dynamic";
 
@@ -20,14 +23,23 @@ export default async function VotePage() {
     FROM ballots WHERE user_id = ${user.id}
   `;
   const ballot = (existing[0] as Ballot | undefined) ?? null;
-  const records = await matches();
+  // Everyone else's answers; this household's own people come from its saved response.
+  const records = await matches(user.id);
+  const family = new FamilyRecords(await loadRecords());
+  const heads = Object.fromEntries(
+    FAMILY_BRANCHES.map((b) => {
+      const id = family.heads.get(b);
+      return [b, id !== undefined ? "r" + id : "head-" + b];
+    }),
+  );
 
   return (
-    <BallotForm
+    <Wizard
       ballot={ballot}
       household={user.id}
       token={ballot ? await editToken(user.id) : undefined}
       records={records}
+      heads={heads}
     />
   );
 }
