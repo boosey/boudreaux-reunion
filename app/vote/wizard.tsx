@@ -358,12 +358,12 @@ export default function Wizard({
             <Check size={18} className="text-rust" aria-hidden /> This is me
           </button>
         )}
-        {!n.dead && single && (
-          <button type="button" role="menuitem" className={opt} onClick={() => startDraft("me-spouse", f.node.ref)}>
+        {single && (
+          <button type="button" role="menuitem" autoFocus={n.dead} className={opt} onClick={() => startDraft("me-spouse", f.node.ref)}>
             <Heart size={18} className="text-rust" aria-hidden /> I&apos;m {first(n.name)}&apos;s husband or wife
           </button>
         )}
-        <button type="button" role="menuitem" autoFocus={n.dead} className={opt} onClick={() => startDraft("me-child", f.node.ref)}>
+        <button type="button" role="menuitem" autoFocus={n.dead && !single} className={opt} onClick={() => startDraft("me-child", f.node.ref)}>
           <Baby size={18} className="text-rust" aria-hidden /> I&apos;m {couple}&apos;s child
         </button>
       </div>
