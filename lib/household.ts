@@ -78,7 +78,7 @@ export function blank(id: string, role = "Self", target = ""): Person {
     email: "",
     phone: "",
     directory: false,
-    updates: false,
+    updates: role === "Self",
   };
 }
 export function restore(b: Legacy | null): Person[] {
