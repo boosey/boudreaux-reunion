@@ -620,3 +620,38 @@ a {
 .matches { max-height: 340px; overflow-y: auto; }
 .browse summary { cursor: pointer; color: var(--color-rust); font-weight: 600; font-size: 15px; }
 .sheet label > small { margin-inline-start: 6px; }
+
+/* Vertical family tree in the response steps */
+.vt,
+.vt ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vt ul {
+  margin-left: 18px;
+}
+.vt ul > li {
+  position: relative;
+  padding: 8px 0 0 22px;
+}
+.vt ul > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid #9fb4a6;
+}
+.vt ul > li:last-child::before {
+  bottom: auto;
+  height: 32px;
+}
+.vt ul > li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 32px;
+  width: 18px;
+  border-top: 2px solid #9fb4a6;
+}
