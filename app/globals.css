@@ -649,3 +649,33 @@ a {
   width: 18px;
   border-top: 2px solid #9fb4a6;
 }
+
+/* iOS Safari gives date inputs a wide built-in size that ignores width: 100%. */
+input.field[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 2.5rem;
+}
+input.field[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Narrower tree indents on phones. */
+@media (max-width: 639px) {
+  .vt ul {
+    margin-left: 8px;
+  }
+  .vt ul > li {
+    padding: 6px 0 0 14px;
+  }
+  .vt ul > li:last-child::before {
+    height: 26px;
+  }
+  .vt ul > li::after {
+    top: 26px;
+    width: 11px;
+  }
+}

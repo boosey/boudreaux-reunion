@@ -384,29 +384,32 @@ export default function Wizard({
             : `Name of ${first(f.node.name)}'s husband or wife`;
     return (
       <form
-        className="relative mt-2 mb-1 grid max-w-sm gap-2 rounded-2xl border border-rust bg-paper p-3 shadow-sm"
+        // On phones the panel pins to the top of the screen, full width, so the keyboard can't cover it.
+        className="relative mt-2 mb-1 grid w-full min-w-0 max-w-sm gap-1.5 rounded-xl border border-rust bg-paper p-2.5 shadow-sm max-sm:fixed max-sm:inset-x-2 max-sm:top-2 max-sm:z-50 max-sm:m-0 max-sm:w-auto max-sm:max-w-none max-sm:border-2 max-sm:shadow-[0_8px_30px_#1e392440] sm:gap-2 sm:rounded-2xl sm:p-3"
         onSubmit={(e) => {
           e.preventDefault();
           submitDraft();
         }}
       >
-        <button type="button" aria-label="Cancel" className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full hover:bg-sage" onClick={() => setDraft(null)}>
+        <button type="button" aria-label="Cancel" className="absolute top-0.5 right-0.5 grid size-8 place-items-center rounded-full hover:bg-sage" onClick={() => setDraft(null)}>
           <X size={16} />
         </button>
-        <label className="pr-8 text-sm font-semibold">
+        <label className="min-w-0 pr-7 text-[13px] leading-snug font-semibold sm:text-sm">
           {label}
-          <input autoFocus className="field mt-1.5" value={draftName} maxLength={100} onChange={(e) => setDraftName(e.target.value)} />
+          <input autoFocus className="field mt-1 !h-10" value={draftName} maxLength={100} autoComplete="off" onChange={(e) => setDraftName(e.target.value)} />
         </label>
-        <label className="text-sm font-semibold">
-          Birth date <span className="font-normal text-muted">(optional)</span>
-          <input type="date" className="field mt-1.5" value={draftBirth} min="1900-01-01" max={today} onChange={(e) => setDraftBirth(e.target.value)} />
-        </label>
+        <div className="flex min-w-0 items-end gap-2">
+          <label className="min-w-0 flex-1 text-[13px] font-semibold sm:text-sm">
+            Birth date <span className="font-normal text-muted">(optional)</span>
+            <input type="date" className="field mt-1 !h-10" value={draftBirth} min="1900-01-01" max={today} onChange={(e) => setDraftBirth(e.target.value)} />
+          </label>
+          <button className="primary !min-h-10 shrink-0 !gap-1 !px-4 !py-1.5 !text-[15px]" disabled={!draftName.trim()}>
+            <Plus size={16} /> Add
+          </button>
+        </div>
         {draft.kind.startsWith("me-") && people.length > 1 && chosen && (
           <small className="text-xs text-muted">This replaces your earlier choice and the relatives you added.</small>
         )}
-        <button className="primary !min-h-11 !py-2" disabled={!draftName.trim()}>
-          <Plus size={16} /> Add to the tree
-        </button>
       </form>
     );
   }
@@ -701,7 +704,7 @@ export default function Wizard({
         {friend ? (
           friendPanel
         ) : (
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className={`grid items-start gap-4 sm:gap-6 ${step === 2 ? "" : "lg:grid-cols-[minmax(0,1fr)_300px]"}`}>
             <section aria-label={`${branch}'s branch of the family tree`} className="tree-canvas min-w-0 overflow-x-auto rounded-[22px] border border-line p-3 sm:p-6">
               <p className="mb-3 inline-flex rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">
                 {rootParents.length ? rootParents.map(first).join(" & ") + " Boudreaux" : "Alex & Iola Boudreaux"}
@@ -714,7 +717,7 @@ export default function Wizard({
                 <p className="text-muted">This branch isn&apos;t on the tree yet.</p>
               )}
             </section>
-            <aside className="order-first grid gap-2 rounded-[22px] border border-line bg-white p-4 sm:gap-3 sm:p-5 lg:order-none lg:sticky lg:top-6">
+            {step !== 2 && <aside className="order-first grid gap-2 rounded-[22px] border border-line bg-white p-4 sm:gap-3 sm:p-5 lg:order-none lg:sticky lg:top-6">
               <h2 className="font-display text-xl">{chosen ? `You: ${me.name}` : "Not chosen yet"}</h2>
               {step === 1 && <p className="text-sm text-muted">{chosen ? "Looks good? Go on to fill in your family." : "Tap a name on the tree to start."}</p>}
               {step >= 2 && chosen && (
@@ -754,7 +757,7 @@ export default function Wizard({
                   )}
                 </>
               )}
-            </aside>
+            </aside>}
           </div>
         )}
         {bar}
