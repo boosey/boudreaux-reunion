@@ -22,6 +22,30 @@ const LAST = STEPS.length - 1;
 const first = (name: string) => name.split(" ")[0] || name;
 const ORD = ["1st", "2nd", "3rd"];
 
+/**
+ * Phones: keep a fixed panel inside the visible area while the keyboard is open. iOS Safari scrolls the
+ * page under fixed elements when the keyboard opens, so follow visualViewport rather than a fixed offset.
+ * The panel sits in the middle of the visible area, clear of Safari's bar at the top and of the keyboard
+ * and its floating autofill buttons at the bottom.
+ */
+function pinToVisibleArea(el: HTMLElement | null) {
+  const vv = typeof window !== "undefined" ? window.visualViewport : null;
+  if (!el || !vv) return;
+  const place = () => {
+    if (window.innerWidth >= 640) return el.style.removeProperty("top");
+    const room = vv.height - el.offsetHeight;
+    const top = Math.max(12, Math.min(room / 2, room - 64));
+    el.style.top = `${Math.round(vv.offsetTop + top)}px`;
+  };
+  place();
+  vv.addEventListener("resize", place);
+  vv.addEventListener("scroll", place);
+  return () => {
+    vv.removeEventListener("resize", place);
+    vv.removeEventListener("scroll", place);
+  };
+}
+
 /** Round "add" icon: a child (baby) or spouse (heart) with a small plus badge at its top right. */
 function AddIcon({ kind, size = 36 }: { kind: "child" | "spouse"; size?: number }) {
   const Icon = kind === "child" ? Baby : Heart;
@@ -384,8 +408,9 @@ export default function Wizard({
             : `Name of ${first(f.node.name)}'s husband or wife`;
     return (
       <form
-        // On phones the panel pins to the top of the screen, full width, so the keyboard can't cover it.
-        className="relative mt-2 mb-1 grid w-full min-w-0 max-w-sm gap-1.5 rounded-xl border border-rust bg-paper p-2.5 shadow-sm max-sm:fixed max-sm:inset-x-2 max-sm:top-2 max-sm:z-50 max-sm:m-0 max-sm:w-auto max-sm:max-w-none max-sm:border-2 max-sm:shadow-[0_8px_30px_#1e392440] sm:gap-2 sm:rounded-2xl sm:p-3"
+        // On phones the panel floats, full width, inside the part of the screen the keyboard leaves visible.
+        ref={pinToVisibleArea}
+        className="relative mt-2 mb-1 grid w-full min-w-0 max-w-sm gap-1.5 rounded-xl border border-rust bg-paper p-2.5 shadow-sm max-sm:fixed max-sm:inset-x-2 max-sm:top-24 max-sm:z-50 max-sm:m-0 max-sm:w-auto max-sm:max-w-none max-sm:border-2 max-sm:shadow-[0_8px_30px_#1e392440] sm:gap-2 sm:rounded-2xl sm:p-3"
         onSubmit={(e) => {
           e.preventDefault();
           submitDraft();
