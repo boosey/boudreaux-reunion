@@ -8,6 +8,7 @@ import WeekendCalendar from "./weekend-calendar";
 import { saveBallot } from "./actions";
 import { BRANCHES, FRIEND_BRANCH, MAX_PICKS, weekendFor } from "@/lib/weekends";
 import { blank, identity, restore, validate, type Legacy, type Match, type Person } from "@/lib/household";
+import { personKey } from "@/lib/count-once";
 import { answerable, connectionOf, ensure, graph, line, newId, positions, removeAdded, subtree, type TFam, type TNode } from "@/lib/wizard-tree";
 
 export type Ballot = Legacy & {
@@ -89,6 +90,7 @@ export default function Wizard({
   records,
   heads,
   email = "",
+  taken = {},
 }: {
   ballot: Ballot | null;
   household: string;
@@ -96,6 +98,8 @@ export default function Wizard({
   records: Match[];
   heads: Record<string, string>;
   email?: string;
+  /** People other responses already count as coming: name key → that respondent's name. */
+  taken?: Record<string, string>;
 }) {
   const [people, setPeople] = useState<Person[]>(() => {
     const known = new Set(records.map((m) => m.ref));
@@ -287,7 +291,12 @@ export default function Wizard({
     const p = personFor(n.ref);
     const isComing = !!p?.attending;
     const interactive = step === 1 ? true : step === 3 ? !n.dead && allowed.has(n.ref) : false;
-    const sub = [n.dead ? "Passed away" : n.added && !you ? "Added by you" : "", p?.birth ? `Born ${p.birth.slice(0, 4)}` : ""].filter(Boolean).join(" · ");
+    const elsewhere = step === 3 && !you ? taken[personKey(n.name)] : undefined;
+    const sub = [
+      n.dead ? "Passed away" : n.added && !you ? "Added by you" : "",
+      p?.birth ? `Born ${p.birth.slice(0, 4)}` : "",
+      elsewhere ? `Already in ${first(elsewhere)}'s response` : "",
+    ].filter(Boolean).join(" · ");
     const removable = step === 2 && n.added && p && p.id !== me.id;
     const tone = you
       ? "border-2 border-focus bg-[#fde7c4] text-ink shadow-[0_0_0_4px_#fde7c480]"
@@ -503,7 +512,7 @@ export default function Wizard({
     },
     {
       title: "Who are you responding for?",
-      hint: friend ? "Check everyone you're answering for." : "Check everyone you're answering for: you, your husband or wife, your children and grandchildren and their families, and your parents. Other relatives answer for themselves.",
+      hint: friend ? "Check everyone you're answering for." : "Check everyone you're answering for: you, your husband or wife, your children and grandchildren and their families, and your parents. Other relatives answer for themselves. Someone marked \"Already in\" another response is counted there; check them only if your answer should count for them instead.",
     },
     { title: "How can we reach everyone?", hint: "Optional. Only the organizers see these." },
     { title: "When can you come?", hint: "Mark every weekend that works for your group." },
@@ -769,7 +778,7 @@ export default function Wizard({
                           const parents = g.get(selfRef)?.parents ?? [];
                           for (const ref of allowed) {
                             const n = g.get(ref);
-                            if (!n || n.dead || parents.includes(ref)) continue;
+                            if (!n || n.dead || parents.includes(ref) || taken[personKey(n.name)]) continue;
                             const r = ensure(ps, g, ref);
                             ps = r.people.map((x) => (x.id === r.id ? { ...x, attending: true } : x));
                           }

@@ -3,10 +3,15 @@ import Link from "next/link";
 import { session } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { BRANCHES, FRIEND_BRANCH, WEEKENDS } from "@/lib/weekends";
+import { countOnce } from "@/lib/count-once";
 
 export const dynamic = "force-dynamic";
 
 type Row = {
+  id: string;
+  voter: string;
+  updated: string;
+  coming: string[] | null;
   branch: string;
   party_size: number;
   weekends: string[];
@@ -34,7 +39,11 @@ export default async function ResultsPage() {
   const admin = user.admin;
 
   const rows = (await sql`
-    SELECT branch,party_size,
+    SELECT user_id AS id, voter_name AS voter, to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') AS updated,
+           CASE WHEN jsonb_typeof(household) = 'array' THEN
+             COALESCE((SELECT array_agg(p->>'name') FROM jsonb_array_elements(household) p WHERE (p->>'attending')::boolean), '{}')
+           END AS coming,
+           branch,party_size,
            ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(weekends) WITH ORDINALITY AS u(d, i) ORDER BY i) AS weekends,
            CASE WHEN preferred IS NULL THEN NULL ELSE
              ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(preferred) WITH ORDINALITY AS u(d, i) ORDER BY i) END AS preferred,
@@ -55,6 +64,9 @@ export default async function ResultsPage() {
     FROM ballots ORDER BY lower(voter_name)
   `) as { name: string; branch: string; coming: string[] }[];
 
+  // Someone in two responses counts once, from the newest one.
+  const { counted, overlaps } = countOnce(rows);
+  for (const r of rows) r.party_size = counted.get(r.id) ?? 0;
   const totalPeople = rows.reduce((n, r) => n + r.party_size, 0);
   const tallies = WEEKENDS.map((w) => {
     const ranks = [0, 0, 0];
@@ -98,6 +110,20 @@ export default async function ResultsPage() {
           {totalPeople} attending.
         </p>
       </div>
+
+      {overlaps.length > 0 && (
+        <section aria-label="People in more than one response" className="notice block rounded-[14px] border border-peach-line bg-white px-5 py-4 text-[15px]">
+          <p className="font-semibold">Some people are in more than one response</p>
+          <p className="mt-1 text-sm text-muted">They&apos;re counted once, using the weekends from the newest response that includes them.</p>
+          <ul className="mt-2 grid gap-1 text-sm">
+            {overlaps.map((o) => (
+              <li key={o.name}>
+                <span className="font-semibold">{o.name}</span>: in responses from {o.voters.join(" and ")}; counted with {o.used}&apos;s
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {!best && (
         <a
