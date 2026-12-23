@@ -4,6 +4,9 @@ import { session } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { BRANCHES, FRIEND_BRANCH, WEEKENDS } from "@/lib/weekends";
 import { countOnce } from "@/lib/count-once";
+import { FamilyRecords, type TreeRecord } from "@/lib/records";
+import { grandchildWeight } from "@/lib/settings";
+import { grandchildren } from "@/lib/weighting";
 import { ranked, WhoResponded, type Row } from "./who-responded";
 
 export const dynamic = "force-dynamic";
@@ -28,33 +31,47 @@ export default async function ResultsPage() {
            ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(weekends) WITH ORDINALITY AS u(d, i) ORDER BY i) AS weekends,
            CASE WHEN preferred IS NULL THEN NULL ELSE
              ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(preferred) WITH ORDINALITY AS u(d, i) ORDER BY i) END AS preferred,
-           to_char(favorite, 'YYYY-MM-DD') AS favorite, party_names
+           to_char(favorite, 'YYYY-MM-DD') AS favorite, party_names,
+           CASE WHEN jsonb_typeof(household) = 'array' THEN household END AS household
     FROM ballots ORDER BY updated_at DESC
-  `) as Row[];
+  `) as (Row & { household: Parameters<typeof grandchildren>[0] | null })[];
+  const tree = new FamilyRecords(
+    (await sql`SELECT id, name, sex, dead, parents, spouses FROM tree_people`) as TreeRecord[],
+  );
+  const boost = await grandchildWeight();
+  for (const r of rows) {
+    r.boosted = r.household ? grandchildren(r.household, (id) => tree.place.get(id)?.generation) : [];
+    r.household = null; // Not needed past here.
+  }
 
   // Someone in two responses counts once, from the newest one.
-  const { counted, countedIn } = countOnce(rows);
+  const { counted, weighted, countedIn } = countOnce(rows, boost);
   for (const r of rows) r.party_size = counted.get(r.id) ?? 0;
+  // Alex and Iola's grandchildren count extra when weekends are ranked; headcounts stay real.
+  const weight = (r: Row) => weighted.get(r.id) ?? 0;
   const totalPeople = rows.reduce((n, r) => n + r.party_size, 0);
   const tallies = WEEKENDS.map((w) => {
     const ranks = [0, 0, 0];
     let points = 0;
     let people = 0;
+    let score = 0;
     const byBranch: Record<string, number> = {};
     for (const r of rows) {
       if (!r.weekends.includes(w.friday)) continue;
       people += r.party_size;
+      score += weight(r);
       byBranch[r.branch] = (byBranch[r.branch] ?? 0) + r.party_size;
       const i = ranked(r).indexOf(w.friday);
-      if (i < 0) continue;
+      // A response whose people are all counted in a newer one adds no favorites.
+      if (i < 0 || r.party_size === 0) continue;
       ranks[i]++;
-      points += r.party_size * WEIGHTS[i];
+      points += weight(r) * WEIGHTS[i];
     }
-    return { ...w, ranks, points, people, byBranch };
+    return { ...w, ranks, points: Math.round(points * 100) / 100, people, score, byBranch };
   });
-  // Most people able to come wins; favorites break ties.
+  // Most people able to come wins, with grandchildren weighted; favorites break ties.
   const order = [...tallies].sort(
-    (a, b) => b.people - a.people || b.points - a.points,
+    (a, b) => b.score - a.score || b.points - a.points,
   );
   const leaders = order.filter((t) => t.people > 0).slice(0, 3);
   const best = leaders[0];
@@ -107,7 +124,9 @@ export default async function ResultsPage() {
               <span
                 className={`text-sm ${i === 0 ? "text-white/85" : "text-muted"}`}
               >
-                {t.people} of {totalPeople} can come · {t.points} favorite pts
+                {t.people} of {totalPeople} can come
+                {boost !== 1 && t.score !== t.people && ` · counts as ${Math.round(t.score * 100) / 100}`}
+                {` · ${t.points} favorite pts`}
               </span>
             </div>
           ))}
@@ -120,6 +139,13 @@ export default async function ResultsPage() {
           favorites in dark green. Favorites break ties with 3 points per person
           for first place, 2 for second and 1 for third.
         </p>
+        {boost !== 1 && (
+          <p className="-mt-2 mb-5 rounded-[10px] bg-sage px-4 py-3 text-sm text-body">
+            <span className="font-semibold">First cousins count a little extra.</span> Getting all of Alex and
+            Iola&apos;s grandchildren together matters most, so when weekends are ranked each of them counts as{" "}
+            {boost} people. The numbers of people who can come are real headcounts.
+          </p>
+        )}
         <ul className="flex flex-col gap-4">
           {tallies.map((t) => {
             const top = best?.friday === t.friday;

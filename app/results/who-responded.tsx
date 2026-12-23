@@ -12,6 +12,8 @@ export type Row = {
   preferred: string[] | null;
   favorite: string | null;
   party_names: string[];
+  /** Alex and Iola's grandchildren among `coming`; only used for scoring on the server. */
+  boosted?: string[];
 };
 
 export /** Favorites, best first. Answers from before availability ranked every weekend they listed. */
