@@ -3,7 +3,20 @@ import { revalidatePath } from "next/cache";
 import { session, editToken } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { restore, type Legacy } from "@/lib/household";
+import { grandchildWeight, saveGrandchildWeight } from "@/lib/settings";
+import { MAX_WEIGHT, MIN_WEIGHT, parseWeight } from "@/lib/weighting";
+import Weighting from "./weighting";
 import Dashboard from "./dashboard";
+
+async function setWeight(form: FormData) {
+  "use server";
+  if (!(await session())?.admin) throw new Error("Organizer access required");
+  const weight = parseWeight(form.get("weight"));
+  if (weight === null) throw new Error(`Enter a number from ${MIN_WEIGHT} to ${MAX_WEIGHT}`);
+  await saveGrandchildWeight(weight);
+  revalidatePath("/organizer");
+  revalidatePath("/results");
+}
 
 async function review(form: FormData) {
   "use server";
@@ -41,5 +54,11 @@ export default async function Organizer() {
       favorites: row.favorites,
     })),
   );
-  return <Dashboard groups={groups} review={review} />;
+  const weight = await grandchildWeight();
+  return (
+    <div className="flex flex-col gap-8">
+      <Dashboard groups={groups} review={review} />
+      <Weighting weight={weight} save={setWeight} />
+    </div>
+  );
 }
