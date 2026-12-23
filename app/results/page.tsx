@@ -33,7 +33,7 @@ export default async function ResultsPage() {
   `) as Row[];
 
   // Someone in two responses counts once, from the newest one.
-  const { counted, overlaps, countedIn } = countOnce(rows);
+  const { counted, countedIn } = countOnce(rows);
   for (const r of rows) r.party_size = counted.get(r.id) ?? 0;
   const totalPeople = rows.reduce((n, r) => n + r.party_size, 0);
   const tallies = WEEKENDS.map((w) => {
@@ -79,19 +79,6 @@ export default async function ResultsPage() {
         </p>
       </div>
 
-      {overlaps.length > 0 && (
-        <section aria-label="People in more than one response" className="notice block rounded-[14px] border border-peach-line bg-white px-5 py-4 text-[15px]">
-          <p className="font-semibold">Some people are in more than one response</p>
-          <p className="mt-1 text-sm text-muted">They&apos;re counted once, using the weekends from the newest response that includes them.</p>
-          <ul className="mt-2 grid gap-1 text-sm">
-            {overlaps.map((o) => (
-              <li key={o.name}>
-                <span className="font-semibold">{o.name}</span>: in responses from {o.voters.join(" and ")}; counted with {o.used}&apos;s
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {!best && (
         <a
