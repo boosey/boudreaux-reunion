@@ -83,10 +83,14 @@ export function WhoResponded({ rows, countedIn }: { rows: Row[]; countedIn: Map<
               const picks = ranked(r);
               const names = r.coming ?? r.party_names;
               const selfIn = names.some((n) => personKey(n) === personKey(r.voter));
-              const people = [
-                { name: r.voter, self: true, coming: r.coming ? selfIn : true },
-                ...names.filter((n) => personKey(n) !== personKey(r.voter)).map((n) => ({ name: n, self: false, coming: true })),
-              ];
+              // A newer response that includes someone replaces this one for them, so they're left out here.
+              const supersededFor = (n: string) => !!r.coming && countedIn.get(personKey(n)) !== r.id;
+              const others = names
+                .filter((n) => personKey(n) !== personKey(r.voter) && !supersededFor(n))
+                .map((n) => ({ name: n, self: false, coming: true }));
+              // Every person in it is counted in a newer response: the whole response is left out.
+              if (names.length > 0 && others.length === 0 && (!selfIn || supersededFor(r.voter))) return null;
+              const people = [{ name: r.voter, self: true, coming: r.coming ? selfIn : true }, ...others];
               return people.map((p, i) => {
                 const elsewhere = r.coming && p.coming ? countedIn.get(personKey(p.name)) : undefined;
                 const counted = p.coming && (!r.coming || elsewhere === r.id);
@@ -139,7 +143,7 @@ export function WhoResponded({ rows, countedIn }: { rows: Row[]; countedIn: Map<
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted">Someone in more than one response is shaded only under the response that counts them.</p>
+      <p className="text-xs text-muted">Someone in more than one response is shown only under the newest one, which is the one that counts them.</p>
     </section>
   );
 }
