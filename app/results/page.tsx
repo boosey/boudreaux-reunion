@@ -4,34 +4,15 @@ import { session } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
 import { BRANCHES, FRIEND_BRANCH, WEEKENDS } from "@/lib/weekends";
 import { countOnce } from "@/lib/count-once";
+import { ranked, WhoResponded, type Row } from "./who-responded";
 
 export const dynamic = "force-dynamic";
 
-type Row = {
-  id: string;
-  voter: string;
-  updated: string;
-  coming: string[] | null;
-  branch: string;
-  party_size: number;
-  weekends: string[];
-  preferred: string[] | null;
-  favorite: string | null;
-};
 
 // A top choice is worth 3 points per person, second 2, third 1.
 const WEIGHTS = [3, 2, 1];
 const ORDINALS = ["1st", "2nd", "3rd"];
 
-/** Favorites, best first. Answers from before availability ranked every weekend they listed. */
-function ranked(r: Row): string[] {
-  if (r.preferred) return r.preferred.slice(0, 3);
-  const all =
-    r.favorite && r.weekends.includes(r.favorite)
-      ? [r.favorite, ...r.weekends.filter((w) => w !== r.favorite)]
-      : r.weekends;
-  return all.slice(0, 3);
-}
 
 export default async function ResultsPage() {
   const user = await session();
@@ -47,25 +28,12 @@ export default async function ResultsPage() {
            ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(weekends) WITH ORDINALITY AS u(d, i) ORDER BY i) AS weekends,
            CASE WHEN preferred IS NULL THEN NULL ELSE
              ARRAY(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(preferred) WITH ORDINALITY AS u(d, i) ORDER BY i) END AS preferred,
-           to_char(favorite, 'YYYY-MM-DD') AS favorite
+           to_char(favorite, 'YYYY-MM-DD') AS favorite, party_names
     FROM ballots ORDER BY updated_at DESC
   `) as Row[];
 
-  // Names only: no emails, phones, birth dates or links leave the database for this list.
-  const respondents = (await sql`
-    SELECT voter_name AS name, branch,
-           COALESCE(
-             (SELECT array_agg(p->>'name' ORDER BY i)
-                FROM jsonb_array_elements(CASE WHEN jsonb_typeof(household) = 'array' THEN household ELSE '[]'::jsonb END)
-                     WITH ORDINALITY AS e(p, i)
-               WHERE (p->>'attending')::boolean),
-             party_names
-           ) AS coming
-    FROM ballots ORDER BY lower(voter_name)
-  `) as { name: string; branch: string; coming: string[] }[];
-
   // Someone in two responses counts once, from the newest one.
-  const { counted, overlaps } = countOnce(rows);
+  const { counted, overlaps, countedIn } = countOnce(rows);
   for (const r of rows) r.party_size = counted.get(r.id) ?? 0;
   const totalPeople = rows.reduce((n, r) => n + r.party_size, 0);
   const tallies = WEEKENDS.map((w) => {
@@ -221,32 +189,7 @@ export default async function ResultsPage() {
         </ul>
       </div>
 
-      {respondents.length > 0 && (
-        <section aria-labelledby="who-responded" className="flex flex-col gap-4">
-          <h2 id="who-responded" className="font-display text-[28px] leading-tight font-medium">
-            Who has responded
-          </h2>
-          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
-            {respondents.map((r, i) => (
-              <li key={i} className="rounded-[14px] border border-line bg-white px-5 py-4">
-                <p className="font-semibold">{r.name}</p>
-                <p className="text-xs text-muted">
-                  {r.branch === FRIEND_BRANCH ? "Extended family or friend" : `${r.branch}'s branch`}
-                </p>
-                <p className="mt-2 text-sm text-body">
-                  {r.coming.length ? (
-                    <>
-                      <span className="font-semibold">Responding for {r.coming.length}:</span> {r.coming.join(", ")}
-                    </>
-                  ) : (
-                    "Not responding for anyone yet"
-                  )}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {rows.length > 0 && <WhoResponded rows={rows} countedIn={countedIn} />}
     </div>
   );
 }

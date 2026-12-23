@@ -26,5 +26,7 @@ export function countOnce(rows: CountRow[]) {
   const overlaps: Overlap[] = [...seenIn.entries()]
     .filter(([, s]) => s.voters.length > 1)
     .map(([k, s]) => ({ name: s.name, voters: [...s.voters].reverse(), used: owner.get(k)!.voter }));
-  return { counted, overlaps };
+  /** personKey → id of the response that counts that person. */
+  const countedIn = new Map([...owner].map(([k, r]) => [k, r.id]));
+  return { counted, overlaps, countedIn };
 }
