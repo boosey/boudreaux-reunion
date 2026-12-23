@@ -19,7 +19,8 @@ export function checkCode(input: string) {
   const digest = (value: string) => createHash("sha256").update(value).digest();
   const supplied = digest(input);
   if (organizer && organizer.length >= 16 && timingSafeEqual(supplied, digest(organizer))) return "organizer";
-  return timingSafeEqual(supplied, digest(family)) ? "family" : "invalid";
+  // The family code ignores capital letters; the organizer passcode stays exact.
+  return timingSafeEqual(digest(input.toLowerCase()), digest(family.toLowerCase())) ? "family" : "invalid";
 }
 
 async function issue({ id, admin, email, link }: Session, purpose: "edit" | "session", seconds: number) {
