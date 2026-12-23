@@ -5,6 +5,7 @@ import { matches } from "@/lib/matches";
 import { loadRecords } from "@/lib/tree-db";
 import { FamilyRecords } from "@/lib/records";
 import { FAMILY_BRANCHES } from "@/lib/family";
+import { personKey } from "@/lib/count-once";
 import Wizard, { type Ballot } from "./wizard";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,14 @@ export default async function VotePage() {
   const ballot = (existing[0] as Ballot | undefined) ?? null;
   // Everyone else's answers; this household's own people come from its saved response.
   const records = await matches(user.id);
+  // Who other responses already count as coming (names only), so step 4 can say so.
+  const others = (await sql`
+    SELECT voter_name, p->>'name' AS name FROM ballots, jsonb_array_elements(household) p
+    WHERE jsonb_typeof(household) = 'array' AND (p->>'attending')::boolean AND user_id IS DISTINCT FROM ${user.id}
+    ORDER BY updated_at
+  `) as { voter_name: string; name: string }[];
+  const taken: Record<string, string> = {};
+  for (const o of others) taken[personKey(o.name)] = o.voter_name;
   const family = new FamilyRecords(await loadRecords());
   const heads = Object.fromEntries(
     FAMILY_BRANCHES.map((b) => {
@@ -41,6 +50,7 @@ export default async function VotePage() {
       token={ballot ? await editToken(user.id) : undefined}
       records={records}
       heads={heads}
+      taken={taken}
     />
   );
 }
