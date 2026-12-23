@@ -14,13 +14,13 @@ function key() {
 export function checkCode(input: string) {
   const family = process.env.FAMILY_PASSCODE;
   const organizer = process.env.ORGANIZER_PASSCODE;
-  if (!family || family.length < 8 || family === organizer || !process.env.SESSION_SECRET ||
+  if (!family || family.length < 8 || family.toLowerCase() === organizer?.toLowerCase() || !process.env.SESSION_SECRET ||
       process.env.SESSION_SECRET.length < 32) return "unconfigured";
-  const digest = (value: string) => createHash("sha256").update(value).digest();
+  // Both codes ignore capital letters.
+  const digest = (value: string) => createHash("sha256").update(value.toLowerCase()).digest();
   const supplied = digest(input);
   if (organizer && organizer.length >= 16 && timingSafeEqual(supplied, digest(organizer))) return "organizer";
-  // The family code ignores capital letters; the organizer passcode stays exact.
-  return timingSafeEqual(digest(input.toLowerCase()), digest(family.toLowerCase())) ? "family" : "invalid";
+  return timingSafeEqual(supplied, digest(family)) ? "family" : "invalid";
 }
 
 async function issue({ id, admin, email, link }: Session, purpose: "edit" | "session", seconds: number) {
