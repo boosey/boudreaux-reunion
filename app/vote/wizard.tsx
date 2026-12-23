@@ -17,7 +17,7 @@ export type Ballot = Legacy & {
   comment: string | null;
 };
 
-const STEPS = ["Your branch", "Find yourself", "Your family", "Who's coming", "Weekends", "Top 3"];
+const STEPS = ["Your branch", "Find yourself", "Your family", "Who's coming", "Contact info", "Weekends", "Top 3"];
 const LAST = STEPS.length - 1;
 const first = (name: string) => name.split(" ")[0] || name;
 const ORD = ["1st", "2nd", "3rd"];
@@ -51,6 +51,7 @@ const INTROS: ((friend: boolean) => [string, ReactNode])[] = [
   (f) => (f ? ["Your name", "Tell us who you are."] : ["Find yourself", <>Tap <strong>your name</strong> on the tree. Not there? Tap a parent or your husband or wife, and pick <strong>I&apos;m their child</strong> or <strong>I&apos;m their husband or wife</strong>.</>]),
   (f) => (f ? ["Your group", "Add everyone coming with you."] : ["Your family", <>Add as much of your family as you like, but at least everyone you&apos;re responding for.{icons}</>]),
   () => ["Who's coming", <>Check everyone you&apos;re <strong>answering for</strong>.</>],
+  () => ["Contact info", "Add an email or phone number for anyone you're answering for. It's optional."],
   () => ["Weekends", <>Mark every weekend you <strong>could</strong> come.</>],
   () => ["Top 3", "Rank your favorite weekends, best first."],
 ];
@@ -79,7 +80,7 @@ export default function Wizard({
     return restored.map((p, i) => (i === 0 && !p.email && email ? { ...p, email } : p));
   });
   const [branch, setBranch] = useState(b && (BRANCHES as readonly string[]).includes(b.branch) ? b.branch : "");
-  const [step, setStep] = useState(b ? 4 : 0);
+  const [step, setStep] = useState(b ? 5 : 0);
   const [furthest, setFurthest] = useState(b ? LAST : 0);
   const [draft, setDraft] = useState<Draft | null>(null);
   // Step 2: the "This is me / I'm their child / I'm their husband or wife" menu under a tapped name.
@@ -127,7 +128,7 @@ export default function Wizard({
   const rootParents = (root?.relatives ?? []).filter((r) => r.role === "Parent").map((r) => records.find((x) => x.ref === r.ref)?.name).filter(Boolean) as string[];
   const preferred = favorites.length === 0 && available.length === 1 ? available : favorites;
 
-  const canNext = [!!branch, chosen, true, coming.length > 0, available.length > 0, preferred.length > 0][step];
+  const canNext = [!!branch, chosen, true, coming.length > 0, true, available.length > 0, preferred.length > 0][step];
 
   function go(n: number) {
     setError("");
@@ -290,7 +291,7 @@ export default function Wizard({
         {you && <span className="rounded-full bg-focus px-2 py-0.5 text-xs font-bold text-white">You</span>}
       </>
     );
-    const cls = `flex min-h-12 max-w-full items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-[15px] leading-tight ${tone}`;
+    const cls = `flex min-h-10 max-w-full items-center gap-2 rounded-xl border px-2.5 py-1 text-left text-[14px] leading-tight sm:min-h-12 sm:px-3 sm:py-1.5 sm:text-[15px] ${tone}`;
     return (
       <span key={n.ref} className="flex items-center gap-1">
         {interactive ? (
@@ -329,11 +330,11 @@ export default function Wizard({
     return (
       <span className="flex flex-wrap gap-1.5">
         <button type="button" className={btn} aria-label={`Add a child of ${couple}`} onClick={() => startDraft("child", n.ref)}>
-          <AddIcon kind="child" />
+          <AddIcon kind="child" size={30} />
         </button>
         {f.spouses.length === 0 && (
           <button type="button" className={btn} aria-label={`Add ${first(n.name)}'s husband or wife`} onClick={() => startDraft("spouse", n.ref)}>
-            <AddIcon kind="spouse" />
+            <AddIcon kind="spouse" size={30} />
           </button>
         )}
       </span>
@@ -476,12 +477,13 @@ export default function Wizard({
       title: "Who are you responding for?",
       hint: friend ? "Check everyone you're answering for." : "Check everyone you're answering for: you, your husband or wife, your children and grandchildren and their families, and your parents. Other relatives answer for themselves.",
     },
+    { title: "How can we reach everyone?", hint: "Optional. Only the organizers see these." },
     { title: "When can you come?", hint: "Mark every weekend that works for your group." },
     { title: "Which weekends do you like best?", hint: "Tap up to three, best first. Tap again to take one out." },
   ];
 
   const stepNav = (
-    <nav aria-label="Steps" className="flex flex-wrap gap-1.5">
+    <nav aria-label="Steps" className="hidden flex-wrap gap-1.5 sm:flex">
       {STEPS.map((s, i) => (
         <button
           key={s}
@@ -503,9 +505,9 @@ export default function Wizard({
   );
 
   const bar = (
-    <div className="sticky bottom-0 z-10 -mx-1 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-cream/95 px-1 py-3 backdrop-blur">
+    <div className="z-10 -mx-1 mt-6 flex sm:sticky sm:bottom-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-cream/95 px-1 py-3 backdrop-blur">
       {step > 0 ? (
-        <button type="button" className="text-link" onClick={() => go(step - 1)}>
+        <button type="button" className="text-link max-sm:!hidden" onClick={() => go(step - 1)}>
           <ArrowLeft size={18} /> Back
         </button>
       ) : (
@@ -517,21 +519,22 @@ export default function Wizard({
         </p>
       )}
       {step < LAST ? (
-        <button type="button" className="primary" disabled={!canNext} onClick={() => go(step + 1)} aria-describedby={!canNext ? "why-not" : undefined}>
+        <button type="button" className="primary max-sm:w-full" disabled={!canNext} onClick={() => go(step + 1)} aria-describedby={!canNext ? "why-not" : undefined}>
           Next: {STEPS[step + 1]} <ArrowRight size={18} />
         </button>
       ) : (
-        <button type="button" className="primary" disabled={busy || !canNext} onClick={save}>
+        <button type="button" className="primary max-sm:w-full" disabled={busy || !canNext} onClick={save}>
           {busy ? "Saving…" : "Save my response"} <Check size={18} />
         </button>
       )}
       {!canNext && (
-        <p id="why-not" className="basis-full text-right text-sm text-muted">
+        <p id="why-not" className="basis-full text-sm text-muted sm:text-right">
           {[
             "Choose a branch to continue.",
             friend ? "Enter your name to continue." : "Find yourself on the tree, or add yourself, to continue.",
             "",
             "Check at least one person who's coming.",
+            "",
             "Mark at least one weekend you can make.",
             "Choose at least your top weekend.",
           ][step]}
@@ -555,13 +558,20 @@ export default function Wizard({
   );
 
   const header = (
-    <div ref={top} className="mb-6 flex scroll-mt-4 flex-col gap-4">
+    <div ref={top} className="mb-4 flex scroll-mt-4 flex-col gap-3 sm:mb-6 sm:gap-4">
       {dialog}
       {stepNav}
       <div>
-        <p className="step-line !justify-start">Step {step + 1} of {STEPS.length}</p>
-        <h1 className="mt-1 font-display text-[34px] leading-tight sm:text-[42px]">{panels[step].title}</h1>
-        {panels[step].hint && <p className="mt-2 max-w-[62ch] text-[16px] leading-relaxed text-body">{panels[step].hint}</p>}
+        <div className="flex items-center justify-between gap-3">
+          <p className="step-line !justify-start">Step {step + 1} of {STEPS.length}</p>
+          {step > 0 && (
+            <button type="button" className="text-link !min-h-9 text-sm sm:!hidden" onClick={() => go(step - 1)}>
+              <ArrowLeft size={16} /> Back
+            </button>
+          )}
+        </div>
+        <h1 className="mt-1 font-display text-[28px] leading-tight sm:text-[42px]">{panels[step].title}</h1>
+        {panels[step].hint && <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-body sm:text-[16px]">{panels[step].hint}</p>}
       </div>
       {token && step === 0 && (
         <div className="notice block text-sm">
@@ -658,10 +668,8 @@ export default function Wizard({
     </div>
   );
 
-  const contact = step === 3 && coming.length > 0 && (
-    <section className="mt-8 grid max-w-2xl gap-3 rounded-2xl border border-line bg-white p-5">
-      <h2 className="font-display text-2xl">How can we reach everyone?</h2>
-      <p className="text-sm text-muted">Optional. Only the organizers see these.</p>
+  const contact = (
+    <section className="grid max-w-2xl gap-3 rounded-2xl border border-line bg-white p-4 sm:p-5">
       <ul className="grid gap-4">
         {coming.map((p) => (
           <li key={p.id} className="grid gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
@@ -694,7 +702,7 @@ export default function Wizard({
           friendPanel
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <section aria-label={`${branch}'s branch of the family tree`} className="tree-canvas min-w-0 overflow-x-auto rounded-[22px] border border-line p-4 sm:p-6">
+            <section aria-label={`${branch}'s branch of the family tree`} className="tree-canvas min-w-0 overflow-x-auto rounded-[22px] border border-line p-3 sm:p-6">
               <p className="mb-3 inline-flex rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">
                 {rootParents.length ? rootParents.map(first).join(" & ") + " Boudreaux" : "Alex & Iola Boudreaux"}
               </p>
@@ -706,7 +714,7 @@ export default function Wizard({
                 <p className="text-muted">This branch isn&apos;t on the tree yet.</p>
               )}
             </section>
-            <aside className="order-first grid gap-3 rounded-[22px] border border-line bg-white p-5 lg:order-none lg:sticky lg:top-6">
+            <aside className="order-first grid gap-2 rounded-[22px] border border-line bg-white p-4 sm:gap-3 sm:p-5 lg:order-none lg:sticky lg:top-6">
               <h2 className="font-display text-xl">{chosen ? `You: ${me.name}` : "Not chosen yet"}</h2>
               {step === 1 && <p className="text-sm text-muted">{chosen ? "Looks good? Go on to fill in your family." : "Tap a name on the tree to start."}</p>}
               {step >= 2 && chosen && (
@@ -746,27 +754,25 @@ export default function Wizard({
                   )}
                 </>
               )}
-              {step === 2 && (
-                <div className="mt-1 grid gap-1.5 text-xs text-muted">
-                  <span className="flex items-center gap-2"><AddIcon kind="child" size={24} />Add a child</span>
-                  <span className="flex items-center gap-2"><AddIcon kind="spouse" size={24} />Add a husband or wife</span>
-                </div>
-              )}
-              <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted">
-                <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border-2 border-focus bg-[#fde7c4]" />You</span>
-                <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border border-dashed border-rust bg-white" />Added by you</span>
-                <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border border-line bg-[#f1f3ee]" />Passed away</span>
-              </div>
             </aside>
           </div>
         )}
+        {bar}
+      </div>
+    );
+
+  // Step 5: contact info for everyone coming
+  if (step === 4)
+    return (
+      <div>
+        {header}
         {contact}
         {bar}
       </div>
     );
 
-  // Step 5: weekends
-  if (step === 4)
+  // Step 6: weekends
+  if (step === 5)
     return (
     <div>
       {header}

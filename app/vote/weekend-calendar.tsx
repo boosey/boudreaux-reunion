@@ -64,7 +64,7 @@ export default function WeekendCalendar({
   // Both halves of a weekend that crosses months light up together.
   const [hovered, setHovered] = useState("");
   return (
-    <div className="grid gap-10 rounded-[18px] border border-line bg-white p-5 sm:p-8 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+    <div className="grid gap-10 rounded-[18px] border border-line bg-white p-3 sm:p-8 [grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))]">
       {MONTHS.map((m) => (
         <div key={`${m.year}-${m.month}`} className="flex flex-col gap-2.5">
           <h3 className="mb-1.5 font-display text-2xl font-medium">
