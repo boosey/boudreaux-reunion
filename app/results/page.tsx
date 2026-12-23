@@ -42,6 +42,19 @@ export default async function ResultsPage() {
     FROM ballots ORDER BY updated_at DESC
   `) as Row[];
 
+  // Names only: no emails, phones, birth dates or links leave the database for this list.
+  const respondents = (await sql`
+    SELECT voter_name AS name, branch,
+           COALESCE(
+             (SELECT array_agg(p->>'name' ORDER BY i)
+                FROM jsonb_array_elements(CASE WHEN jsonb_typeof(household) = 'array' THEN household ELSE '[]'::jsonb END)
+                     WITH ORDINALITY AS e(p, i)
+               WHERE (p->>'attending')::boolean),
+             party_names
+           ) AS coming
+    FROM ballots ORDER BY lower(voter_name)
+  `) as { name: string; branch: string; coming: string[] }[];
+
   const totalPeople = rows.reduce((n, r) => n + r.party_size, 0);
   const tallies = WEEKENDS.map((w) => {
     const ranks = [0, 0, 0];
@@ -181,6 +194,33 @@ export default async function ResultsPage() {
           })}
         </ul>
       </div>
+
+      {respondents.length > 0 && (
+        <section aria-labelledby="who-responded" className="flex flex-col gap-4">
+          <h2 id="who-responded" className="font-display text-[28px] leading-tight font-medium">
+            Who has responded
+          </h2>
+          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
+            {respondents.map((r, i) => (
+              <li key={i} className="rounded-[14px] border border-line bg-white px-5 py-4">
+                <p className="font-semibold">{r.name}</p>
+                <p className="text-xs text-muted">
+                  {r.branch === FRIEND_BRANCH ? "Extended family or friend" : `${r.branch}'s branch`}
+                </p>
+                <p className="mt-2 text-sm text-body">
+                  {r.coming.length ? (
+                    <>
+                      <span className="font-semibold">Responding for {r.coming.length}:</span> {r.coming.join(", ")}
+                    </>
+                  ) : (
+                    "Not responding for anyone yet"
+                  )}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
